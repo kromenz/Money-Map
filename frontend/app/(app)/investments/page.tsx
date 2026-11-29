@@ -2,21 +2,19 @@
 
 import { useState } from "react";
 import axios from "axios";
-import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import useRequireAuth from "../../src/hooks/useRequireAuth";
-import { fetchChart, fetchOverview, syncNow } from "../../src/services/t212.service";
-import { PortfolioSummary } from "../../src/components/t212/PortfolioSummary";
-import { SyncStatus } from "../../src/components/t212/SyncStatus";
-import { PortfolioChart } from "../../src/components/t212/PortfolioChart";
-import { HoldingsTable } from "../../src/components/t212/HoldingsTable";
-import { DividendsPanel } from "../../src/components/t212/DividendsPanel";
-import { OrdersTable } from "../../src/components/t212/OrdersTable";
-import { CashFlowTable } from "../../src/components/t212/CashFlowTable";
-import { NotConfigured } from "../../src/components/t212/NotConfigured";
-import { ThemeToggle } from "../../src/components/ThemeToggle";
-import { ValuesToggle } from "../../src/components/ValuesToggle";
-import { t212StageLabel } from "../../src/lib/t212-labels";
+import { PageHeader } from "@/components/shell/PageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
+import { fetchChart, fetchOverview, syncNow } from "@/services/t212.service";
+import { PortfolioSummary } from "@/components/t212/PortfolioSummary";
+import { SyncStatus } from "@/components/t212/SyncStatus";
+import { PortfolioChart } from "@/components/t212/PortfolioChart";
+import { HoldingsTable } from "@/components/t212/HoldingsTable";
+import { DividendsPanel } from "@/components/t212/DividendsPanel";
+import { OrdersTable } from "@/components/t212/OrdersTable";
+import { CashFlowTable } from "@/components/t212/CashFlowTable";
+import { NotConfigured } from "@/components/t212/NotConfigured";
+import { t212StageLabel } from "@/lib/t212-labels";
 
 // O detalhe tecnico (mensagem crua do axios) vive so no title, nunca no
 // texto visivel -- o resto da pagina evita erros crus de proposito.
@@ -34,14 +32,13 @@ type SyncNotice = { tone: "error" | "info"; message: string; detail?: string };
  */
 const LIVE_REFRESH_MS = 60_000;
 export default function InvestmentsPage() {
-  const { user, loading } = useRequireAuth("/");
+  // Sem guarda de sessao aqui: a moldura so desenha as paginas com utilizador.
   const queryClient = useQueryClient();
   const [syncNotice, setSyncNotice] = useState<SyncNotice | null>(null);
 
   const { data, isPending, isError } = useQuery({
     queryKey: ["t212-overview"],
     queryFn: fetchOverview,
-    enabled: Boolean(user),
     // O servidor sincroniza sozinho no intervalo configurado; sem isto a
     // pagina so via o resultado num F5. So com o separador visivel -- o
     // React Query nao dispara em segundo plano por omissao -- e so quando ha
@@ -56,7 +53,7 @@ export default function InvestmentsPage() {
   const chart = useQuery({
     queryKey: ["t212-chart"],
     queryFn: fetchChart,
-    enabled: Boolean(user) && Boolean(data?.configured),
+    enabled: Boolean(data?.configured),
     // O ponto de hoje do grafico e reescrito a cada sincronizacao.
     refetchInterval: LIVE_REFRESH_MS,
   });
@@ -133,26 +130,33 @@ export default function InvestmentsPage() {
     },
   });
 
-  if (loading || isPending) {
-    return <div className="p-8 text-sm text-muted-foreground">Loading…</div>;
+  if (isPending) {
+    return (
+      <div className="max-w-6xl space-y-6">
+        <PageHeader title="Investments" />
+        {/* A forma da pagina: resumo, grafico, tabela. */}
+        <div className="space-y-8" aria-hidden="true">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-72 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+        <span className="sr-only">Loading…</span>
+      </div>
+    );
   }
 
   if (isError || !data) {
-    return <div className="p-8 text-sm text-destructive">Could not load the investments.</div>;
+    return (
+      <div className="max-w-6xl space-y-6">
+        <PageHeader title="Investments" />
+        <p className="text-sm text-destructive">Could not load the investments.</p>
+      </div>
+    );
   }
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 p-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">Investments</h1>
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard" className="text-sm text-muted-foreground hover:text-foreground">
-            Budget
-          </Link>
-          <ValuesToggle />
-          <ThemeToggle />
-        </div>
-      </header>
+    <div className="flex max-w-6xl flex-col gap-8">
+      <PageHeader title="Investments" />
 
       {!data.configured ? (
         <NotConfigured />
@@ -169,7 +173,7 @@ export default function InvestmentsPage() {
           <PortfolioChart points={chart.data ?? []} />
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-medium">Holdings</h2>
+            <h2 className="text-base font-semibold">Holdings</h2>
             <HoldingsTable holdings={data.holdings} />
           </section>
 
@@ -199,6 +203,6 @@ export default function InvestmentsPage() {
           ) : null}
         </>
       )}
-    </main>
+    </div>
   );
 }

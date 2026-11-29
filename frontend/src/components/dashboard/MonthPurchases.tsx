@@ -8,6 +8,7 @@ import { useHiddenValues } from "@/context/HiddenValuesContext";
 import { fetchMonthParcels } from "@/services/parcels.service";
 import { purchasesView, type PurchaseCategory } from "@/lib/purchases";
 import { slotOfGroup } from "@/lib/group-slots";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /** Sem segmento na barra do mes nao ha cor a herdar; ver o slotOfGroup. */
 const NO_SLOT = "var(--muted-foreground)";
@@ -15,12 +16,10 @@ const NO_SLOT = "var(--muted-foreground)";
 /** A moldura e o titulo, iguais nos tres estados do cartao. */
 function Card({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border p-4">
-      <h3 className="text-xs uppercase tracking-wide text-muted-foreground">
-        What was bought
-      </h3>
+    <section className="rounded-xl border bg-card p-5">
+      <h2 className="text-base font-semibold">What was bought</h2>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -61,7 +60,7 @@ function Tile({
           : undefined
       }>
       <span className="flex min-w-0 flex-col">
-        <span className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">
+        <span className="truncate text-xs text-muted-foreground">
           {category.group === "" ? "no group" : category.group}
         </span>
         <span className="truncate text-sm font-medium">{category.name}</span>
@@ -73,7 +72,7 @@ function Tile({
         {hidden ? formatPercent(category.share) : formatEur(category.total)}
       </span>
 
-      <span className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+      <span className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
         <span>{category.items === 1 ? "1 item" : `${category.items} items`}</span>
         {!hidden && <span>{formatPercent(category.share)}</span>}
       </span>
@@ -106,7 +105,7 @@ function Detail({ category, slot }: { category: PurchaseCategory; slot: string }
           />
           {category.label}
         </span>
-        <span className="text-[11px] text-muted-foreground tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {category.items === 1 ? "1 item" : `${category.items} items`}{" "}
           · {formatEur(category.total, hidden)}
         </span>
@@ -192,8 +191,15 @@ export function MonthPurchases({
 
   if (isPending) {
     return (
+      // A forma do carrossel que vem a seguir, para o cartao nao mudar de
+      // altura quando os dados chegam.
       <Card>
-        <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
+        <div className="mt-4 flex gap-2 overflow-hidden" aria-hidden="true">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-[124px] w-[172px] shrink-0" />
+          ))}
+        </div>
+        <span className="sr-only">Loading…</span>
       </Card>
     );
   }
@@ -235,8 +241,8 @@ export function MonthPurchases({
 
   return (
     <Card>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <span className="text-[11px] text-muted-foreground tabular-nums">
+      <div className="mb-3 mt-1 flex items-baseline justify-between gap-3">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {view.categories.length === 1
             ? "1 category"
             : `${view.categories.length} categories`}{" "}

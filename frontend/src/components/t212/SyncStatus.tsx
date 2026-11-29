@@ -53,7 +53,7 @@ export function SyncStatus({
         type="button"
         onClick={onSync}
         disabled={syncing}
-        className="rounded-md border px-3 py-1 text-xs font-medium text-foreground disabled:opacity-50"
+        className="h-10 rounded-lg border px-3 text-sm font-medium text-foreground disabled:opacity-50"
       >
         {syncing ? "Syncing…" : "Sync now"}
       </button>

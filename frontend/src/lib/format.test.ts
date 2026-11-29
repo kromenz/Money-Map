@@ -5,7 +5,15 @@ import {
   formatAmount,
   formatEur,
   formatPercent,
+  monthYearLabel,
 } from "./format";
+
+describe("monthYearLabel", () => {
+  it("escreve o mes por extenso com o ano", () => {
+    expect(monthYearLabel(10, 2026)).toBe("November 2026");
+    expect(monthYearLabel(0, 2025)).toBe("January 2025");
+  });
+});
 
 describe("MONTH_LABELS", () => {
   it("tem 12 meses de JAN a DEC", () => {

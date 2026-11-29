@@ -1,25 +1,21 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "next/link";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import useRequireAuth from "../../src/hooks/useRequireAuth";
-import { ThemeToggle } from "../../src/components/ThemeToggle";
-import { ValuesToggle } from "../../src/components/ValuesToggle";
-import { Skeleton } from "../../src/components/ui/skeleton";
-import { YearTotalsChart } from "../../src/components/dashboard/YearTotalsChart";
-import { CumulativeChart } from "../../src/components/dashboard/CumulativeChart";
-import { fetchGrid, fetchYears } from "../../src/services/budget.service";
-import { cumulativeSavings, yearTotals } from "../../src/lib/year-comparison";
-import type { GridResponse } from "../../src/types/budget";
+import { PageHeader } from "@/components/shell/PageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
+import { YearTotalsChart } from "@/components/dashboard/YearTotalsChart";
+import { CumulativeChart } from "@/components/dashboard/CumulativeChart";
+import { fetchGrid, fetchYears } from "@/services/budget.service";
+import { cumulativeSavings, yearTotals } from "@/lib/year-comparison";
+import type { GridResponse } from "@/types/budget";
 
 // A rampa --chart-1..6 tem seis cores e o metodo que a validou proibe cicla-las:
 // com sete anos o setimo ficava com a cor do primeiro.
 const MAX_YEARS = 6;
 
 export default function YearsPage() {
-  const { user, loading } = useRequireAuth("/");
-
+  // Sem guarda de sessao aqui: a moldura so desenha as paginas com utilizador.
   const {
     data: years,
     isPending: yearsPending,
@@ -27,7 +23,6 @@ export default function YearsPage() {
   } = useQuery({
     queryKey: ["budget-years"],
     queryFn: fetchYears,
-    enabled: Boolean(user),
   });
 
   // Escolhem-se os mais RECENTES, desenham-se por ordem CRESCENTE: quem tem
@@ -68,8 +63,6 @@ export default function YearsPage() {
   const totals = yearTotals(data);
   const series = cumulativeSavings(data);
 
-  if (loading || !user) return null;
-
   const hidden = (years?.length ?? 0) - shown.length;
 
   function renderContent() {
@@ -97,7 +90,7 @@ export default function YearsPage() {
     }
     if (shown.length === 0) {
       return (
-        <div className="rounded-lg border p-8 text-center">
+        <div className="rounded-xl border bg-card p-8 text-center">
           <p className="font-medium">Nothing imported yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Import a workbook on the dashboard and it will show up here.
@@ -109,7 +102,7 @@ export default function YearsPage() {
     // dava a entender que sim.
     if (shown.length === 1) {
       return (
-        <div className="rounded-lg border p-8 text-center">
+        <div className="rounded-xl border bg-card p-8 text-center">
           <p className="font-medium">Only {shown[0]} has data</p>
           <p className="mt-1 text-sm text-muted-foreground">
             There is nothing to compare it against yet. Import another year to
@@ -129,14 +122,14 @@ export default function YearsPage() {
           </p>
         )}
         <section className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground">
+          <h2 className="text-base font-semibold">
             Year by year
           </h2>
           <YearTotalsChart totals={totals} />
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground">
+          <h2 className="text-base font-semibold">
             Savings, running total
           </h2>
           <CumulativeChart series={series} />
@@ -146,19 +139,9 @@ export default function YearsPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1200px] space-y-8 p-6 lg:p-8">
-      <header className="flex items-baseline justify-between">
-        <h1 className="text-3xl font-bold">Years</h1>
-        <div className="flex items-center gap-3">
-          <Link href="/dashboard" className="text-sm underline-offset-4 hover:underline">
-            Back to dashboard
-          </Link>
-          <ValuesToggle />
-          <ThemeToggle />
-        </div>
-      </header>
-
+    <div className="max-w-6xl space-y-6">
+      <PageHeader title="Compare years" />
       {renderContent()}
-    </main>
+    </div>
   );
 }

@@ -31,7 +31,7 @@ export function OrdersTable() {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-medium">Orders</h2>
+        <h2 className="text-base font-semibold">Orders</h2>
         <div className="flex items-center gap-2 text-sm">
           <input
             value={ticker}
