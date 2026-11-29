@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { columnLetter, locateCells, SheetTargetError } from "./sheet-locate";
 import { parseBudgetWorkbook } from "../../../backend/src/modules/budget/budget.parser";
+import { buildFixtureWorkbook } from "../../../backend/src/modules/budget/budget.fixture";
 
 const bytes = () =>
   new Uint8Array(
@@ -21,6 +22,41 @@ describe("columnLetter", () => {
   it("recusa um mes fora da gama", () => {
     expect(() => columnLetter(0)).toThrow(SheetTargetError);
     expect(() => columnLetter(13)).toThrow(SheetTargetError);
+  });
+});
+
+describe("locateCells com subtotais de grupo com nome", () => {
+  // A folha de 2026 escreve "Total <grupo>" na linha de subtotal. O
+  // localizador tem de a tratar como o parser: e o subtotal do grupo, nao uma
+  // categoria, senao a verificacao depois de escrever fica sem subtotal para
+  // conferir.
+  it("encontra o subtotal na linha Total <grupo>", async () => {
+    const plain = new Uint8Array(await buildFixtureWorkbook());
+    const named = new Uint8Array(await buildFixtureWorkbook({ namedSubtotals: true }));
+    const target = {
+      section: "expenses" as const,
+      group: "Personal and Family",
+      name: "Gym",
+      month: 1,
+    };
+
+    const expected = await locateCells(plain, target);
+    const found = await locateCells(named, target);
+
+    expect(expected.groupSubtotal).not.toBeNull();
+    expect(found).toEqual(expected);
+  });
+
+  it("nao deixa escrever na linha Total <grupo> como se fosse categoria", async () => {
+    const named = new Uint8Array(await buildFixtureWorkbook({ namedSubtotals: true }));
+    await expect(
+      locateCells(named, {
+        section: "expenses",
+        group: "Personal and Family",
+        name: "Total Personal and Family",
+        month: 1,
+      })
+    ).rejects.toThrow(SheetTargetError);
   });
 });
 

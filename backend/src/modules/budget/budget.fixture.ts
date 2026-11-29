@@ -52,7 +52,16 @@ function twelveMonths(
  * Reproduz o layout do template "Personal Budget" da Microsoft:
  * linha de cabecalho com JAN..DEZ nas colunas 3..14, total anual na 15.
  */
-export async function buildFixtureWorkbook(): Promise<Buffer> {
+export async function buildFixtureWorkbook(
+  options: {
+    /**
+     * Escreve "Total <grupo>" na linha de subtotal de cada grupo, em vez de a
+     * deixar sem rotulo. E como a folha de 2026 passou a vir; o resto da
+     * estrutura e o mesmo, portanto o que se le tem de ser igual.
+     */
+    namedSubtotals?: boolean;
+  } = {}
+): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Personal Budget");
 
@@ -128,6 +137,7 @@ export async function buildFixtureWorkbook(): Promise<Buffer> {
   });
 
   let r = 2;
+  let currentGroup = "";
   for (const row of rows) {
     switch (row.kind) {
       case "blank":
@@ -136,6 +146,7 @@ export async function buildFixtureWorkbook(): Promise<Buffer> {
         ws.getCell(r, 2).value = row.label;
         break;
       case "groupHeader":
+        currentGroup = row.label;
         // Cabecalho de grupo: rotulo e NENHUMA celula de mes. E a ausencia de
         // meses que o distingue de uma categoria, nao o texto "Annually" --
         // no ficheiro real so o primeiro grupo de cada seccao o tem.
@@ -145,6 +156,9 @@ export async function buildFixtureWorkbook(): Promise<Buffer> {
       case "subtotal":
       case "sectionTotal": {
         if (row.kind === "sectionTotal") ws.getCell(r, 2).value = "Monthly Totals";
+        if (row.kind === "subtotal" && options.namedSubtotals) {
+          ws.getCell(r, 2).value = `Total ${currentGroup}`;
+        }
         // Os subtotais no ficheiro real sao formulas partilhadas, e quando dao
         // zero o Excel nao guarda valor em cache (linha 51 do 2026.xlsx). E
         // este o caso que deixa um escopo por comparar, em vez de o comparar
