@@ -50,11 +50,24 @@ function Figure({
 export function LeftOverCard({
   detail,
   averages,
+  remaining,
 }: {
   detail: MonthDetail;
   averages: MonthAverages;
+  /**
+   * O saldo por gastar que a folha da a este mes (a linha "Monthly
+   * remaining"), ja com o que transitou dos meses anteriores. null quando a
+   * folha nao tem essa linha ou o mes esta vazio nela.
+   */
+  remaining: number | null;
 }) {
   const hidden = useHiddenValues();
+  // Com saldo da folha, o numero que manda e esse: e a resposta a "quanto
+  // tenho por gastar". O que sobrou so deste mes -- receita menos despesa
+  // menos poupanca -- continua na barra e no terceiro bloco, com o seu nome.
+  // Sem saldo da folha (a de 2025 nao tem a linha) fica so a conta do mes.
+  const carried = remaining !== null;
+  const headline = carried ? remaining : detail.unallocated;
   const flow = flowSegments(detail.income, detail.expenses, detail.savings);
 
   // A mesma regra que os cartoes de KPI tinham: um desvio de menos de 0.5% e
@@ -76,16 +89,18 @@ export function LeftOverCard({
     <section className="flex flex-col gap-5 rounded-xl border bg-card p-6">
       <div className="flex flex-col gap-1.5">
         <h2 className="text-sm font-medium text-muted-foreground">
-          Left over this month
+          {carried ? "Left to spend" : "Left over this month"}
         </h2>
         <p
           className={`text-5xl font-bold tracking-tight tabular-nums sm:text-6xl ${
-            detail.unallocated < 0 ? "text-destructive" : ""
+            headline < 0 ? "text-destructive" : ""
           }`}>
-          {formatEur(detail.unallocated, hidden)}
+          {formatEur(headline, hidden)}
         </p>
         <p className="text-sm text-muted-foreground">
-          of {formatEur(detail.income, hidden)} that came in
+          {carried
+            ? "with what carried over from earlier months, as the sheet has it"
+            : `of ${formatEur(detail.income, hidden)} that came in`}
         </p>
       </div>
 
@@ -136,9 +151,16 @@ export function LeftOverCard({
         </Figure>
         <Figure
           color={SERIES.leftOver}
-          label="Left over"
+          // Com o saldo da folha la em cima, este bloco tem de dizer que e so
+          // o mes -- dois "left over" com numeros diferentes lado a lado era o
+          // engano que isto veio corrigir.
+          label={carried ? "This month alone" : "Left over"}
           value={formatEur(detail.unallocated, hidden)}>
-          {flow.overspent ? "spent more than came in" : "not yet given a job"}
+          {flow.overspent
+            ? "spent more than came in"
+            : carried
+              ? `of ${formatEur(detail.income, hidden)} that came in`
+              : "not yet given a job"}
         </Figure>
       </dl>
     </section>

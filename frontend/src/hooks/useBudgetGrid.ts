@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchGrid } from "@/services/budget.service";
+import { fetchRemaining } from "@/services/remaining.service";
 import { yearMetrics } from "@/lib/budget-metrics";
 import { useBudgetPeriod } from "@/context/BudgetPeriodContext";
 import { useBudgetSync } from "@/context/BudgetSyncContext";
@@ -29,8 +30,25 @@ export function useBudgetGrid() {
     if (data) start();
   }, [data, start]);
 
+  // O saldo que a folha arrasta de mes para mes. A chave comeca por
+  // "budget-grid" de proposito: tudo o que invalida a grelha (um lancamento,
+  // um import, o varrimento) invalida por prefixo e leva isto atras, sem ser
+  // preciso lembrar-se de mais uma chave em cada sitio.
+  //
+  // So depois de a grelha responder, pelo mesmo motivo da cadeia de arranque:
+  // esse pedido ja passou pelo interceptor que renova o token.
+  const remainingQuery = useQuery({
+    queryKey: ["budget-grid", year, "remaining"],
+    queryFn: () => fetchRemaining(year),
+    enabled: Boolean(data),
+  });
+
   const metrics = useMemo(() => (data ? yearMetrics(data) : null), [data]);
   const activeMonth = selectedMonth ?? metrics?.lastActiveMonth ?? null;
 
-  return { data, isPending, isError, error, metrics, activeMonth };
+  // null = a folha nao tem a linha, ou ainda nao respondeu. Um erro aqui cai
+  // no mesmo sitio: quem desenha volta a conta do proprio mes.
+  const remaining = remainingQuery.data?.months ?? null;
+
+  return { data, isPending, isError, error, metrics, activeMonth, remaining };
 }

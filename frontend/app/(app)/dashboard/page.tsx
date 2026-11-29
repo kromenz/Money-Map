@@ -40,7 +40,8 @@ const SIDE_CLASS = "flex min-w-0 flex-[1_1_300px] flex-col gap-6";
 export default function DashboardPage() {
   const { year, setYear, setSelectedMonth } = useBudgetPeriod();
   const { setPending, setReport } = useBudgetSync();
-  const { data, isPending, isError, error, metrics, activeMonth } = useBudgetGrid();
+  const { data, isPending, isError, error, metrics, activeMonth, remaining } =
+    useBudgetGrid();
   const queryClient = useQueryClient();
 
   const detail = useMemo(
@@ -178,7 +179,11 @@ export default function DashboardPage() {
             so da janela. */}
         <div key={COLS} className={COLS_CLASS}>
           <div key={MAIN} className={MAIN_CLASS}>
-            <LeftOverCard detail={detail} averages={metrics.averages} />
+            <LeftOverCard
+              detail={detail}
+              averages={metrics.averages}
+              remaining={remaining?.[detail.month] ?? null}
+            />
 
             <section className={CARD}>
               <h2 className={CARD_TITLE}>Where it went</h2>

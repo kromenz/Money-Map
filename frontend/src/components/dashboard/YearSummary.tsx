@@ -17,13 +17,30 @@ import type { YearMetrics } from "@/lib/budget-metrics";
  * para ser uma frase ("Saved in 2026"); o selector do cabecalho continua a ser
  * onde se troca.
  */
-export function YearSummary({ metrics, year }: { metrics: YearMetrics; year: number }) {
+export function YearSummary({
+  metrics,
+  year,
+  remaining,
+}: {
+  metrics: YearMetrics;
+  year: number;
+  /**
+   * O saldo por gastar que a folha da ao ultimo mes com movimento, ou null
+   * quando a folha nao tem a linha "Monthly remaining".
+   */
+  remaining: number | null;
+}) {
   const hidden = useHiddenValues();
 
   const items: { label: string; value: string }[] = [
     { label: "In", value: formatEur(metrics.income, hidden) },
     { label: "Out", value: formatEur(metrics.expenses, hidden) },
-    { label: "Left over", value: formatEur(metrics.unallocated, hidden) },
+    // Com saldo da folha mostra-se esse, e com outro nome: a soma do que
+    // sobrou em cada mes nao e o dinheiro que ha por gastar -- a folha arrasta
+    // o saldo com regras suas (ver sheet-remaining.ts).
+    remaining !== null
+      ? { label: "Left to spend", value: formatEur(remaining, hidden) }
+      : { label: "Left over", value: formatEur(metrics.unallocated, hidden) },
   ];
 
   return (

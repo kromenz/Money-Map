@@ -31,7 +31,8 @@ function Empty({ title, body }: { title: string; body: string }) {
 export default function YearPage() {
   const router = useRouter();
   const { year, setSelectedMonth } = useBudgetPeriod();
-  const { data, isPending, isError, error, metrics, activeMonth } = useBudgetGrid();
+  const { data, isPending, isError, error, metrics, activeMonth, remaining } =
+    useBudgetGrid();
   const groups = useMemo(() => (data ? yearGroups(data) : []), [data]);
 
   function renderContent() {
@@ -67,7 +68,17 @@ export default function YearPage() {
 
     return (
       <div className="space-y-6">
-        <YearSummary metrics={metrics} year={year} />
+        <YearSummary
+          metrics={metrics}
+          year={year}
+          // O saldo do ultimo mes com movimento, e nao o do mes em foco: o
+          // resumo e do ano, e nao pode mudar por se ter clicado num mes.
+          remaining={
+            metrics.lastActiveMonth === null
+              ? null
+              : (remaining?.[metrics.lastActiveMonth] ?? null)
+          }
+        />
 
         <div className="rounded-xl border bg-card p-5">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
