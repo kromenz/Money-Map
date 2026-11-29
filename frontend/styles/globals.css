@@ -5,26 +5,35 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  /* Os neutros levam um ligeiro matiz violeta (290), o do --primary: um
+     cinzento sem croma ao lado de um acento com croma le-se como dois
+     sistemas diferentes. O fundo fica um degrau abaixo do cartao, que e
+     branco, para o cartao se destacar sem precisar de sombra. */
+  --background: oklch(0.985 0.004 290);
+  --foreground: oklch(0.145 0.015 290);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.145 0.015 290);
   --primary: oklch(0.38 0.14 300);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.955 0.008 290);
+  --secondary-foreground: oklch(0.205 0.015 290);
+  --muted: oklch(0.955 0.008 290);
+  /* 0.48 e nao 0.556: e o que da 4.5:1 sobre o fundo e sobre o --muted. */
+  --muted-foreground: oklch(0.48 0.02 290);
+  --accent: oklch(0.955 0.008 290);
+  --accent-foreground: oklch(0.205 0.015 290);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --radius: 0.625rem;
+  --border: oklch(0.915 0.008 290);
+  --input: oklch(0.915 0.008 290);
+  --ring: oklch(0.708 0.02 290);
+  --radius: 0.875rem;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.145 0.015 290);
+  /* O segmento da sobra na barra do mes. Neutro de proposito: as tres series
+     ja ocupam verde, vermelho e azul, e a sobra e o que ainda nao e nenhuma
+     delas. */
+  --flow-left: oklch(0.80 0.01 290);
   /* Separacao por luminosidade, nao por matiz: verde claro contra vermelho
      escuro. E o unico canal que a deuteranopia preserva. Validado com o
      validador do metodo: CVD ΔE 26.4, visao normal 33.7. Nao mexer numa cor
@@ -43,36 +52,38 @@
   --chart-4: oklch(0.44 0.16 300);
   --chart-5: oklch(0.76 0.16 160);
   --chart-6: oklch(0.44 0.16 55);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.145 0.015 290);
+  --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-accent: oklch(0.955 0.008 290);
+  --sidebar-accent-foreground: oklch(0.205 0.015 290);
+  --sidebar-border: oklch(0.915 0.008 290);
+  --sidebar-ring: oklch(0.708 0.02 290);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
+  --background: oklch(0.155 0.012 290);
+  --foreground: oklch(0.975 0.005 290);
+  --card: oklch(0.205 0.014 290);
+  --card-foreground: oklch(0.975 0.005 290);
   --primary: oklch(0.72 0.16 300);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.145 0.015 290);
+  --secondary: oklch(0.269 0.016 290);
+  --secondary-foreground: oklch(0.975 0.005 290);
+  --muted: oklch(0.269 0.016 290);
+  /* 0.76 e nao 0.708: o texto apagado tambem se le sobre o --muted. */
+  --muted-foreground: oklch(0.76 0.02 290);
+  --accent: oklch(0.269 0.016 290);
+  --accent-foreground: oklch(0.975 0.005 290);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.556 0.02 290);
+  --popover: oklch(0.205 0.014 290);
+  --popover-foreground: oklch(0.975 0.005 290);
+  --flow-left: oklch(0.88 0.01 290);
   /* No escuro a logica inverte-se: sobre fundo preto um vermelho escuro
      desaparece, por isso e o verde que desce e o vermelho que sobe.
      CVD ΔE 7.8 -- dentro da banda 6-8, que so e legal com codificacao
@@ -87,14 +98,14 @@
   --chart-4: oklch(0.48 0.15 300);
   --chart-5: oklch(0.66 0.15 160);
   --chart-6: oklch(0.48 0.15 55);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar: oklch(0.18 0.013 290);
+  --sidebar-foreground: oklch(0.975 0.005 290);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: oklch(0.145 0.015 290);
+  --sidebar-accent: oklch(0.269 0.016 290);
+  --sidebar-accent-foreground: oklch(0.975 0.005 290);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-ring: oklch(0.556 0.02 290);
 }
 
 @theme inline {
@@ -137,6 +148,7 @@
   --color-chart-income: var(--chart-income);
   --color-chart-expenses: var(--chart-expenses);
   --color-chart-savings: var(--chart-savings);
+  --color-flow-left: var(--flow-left);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --radius-xl: calc(var(--radius) * 1.4);
