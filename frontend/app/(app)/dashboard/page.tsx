@@ -5,19 +5,31 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ImportWorkbook } from "@/components/ImportWorkbook";
 import { BudgetYearPills } from "@/components/shell/BudgetYearPills";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { MonthPanel } from "@/components/dashboard/MonthPanel";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { DashboardSkeleton } from "@/components/dashboard/DashboardSkeleton";
 import { AddEntryBar } from "@/components/dashboard/AddEntryBar";
+import { MonthStrip } from "@/components/dashboard/MonthStrip";
+import { LeftOverCard } from "@/components/dashboard/LeftOverCard";
+import { GroupRows } from "@/components/dashboard/GroupRows";
+import { CategoryDeltas } from "@/components/dashboard/CategoryDeltas";
+import { MonthPurchases } from "@/components/dashboard/MonthPurchases";
+import { InvestmentsOverview } from "@/components/dashboard/InvestmentsOverview";
 import { useBudgetGrid } from "@/hooks/useBudgetGrid";
 import { useBudgetPeriod } from "@/context/BudgetPeriodContext";
 import { useBudgetSync } from "@/context/BudgetSyncContext";
 import { monthDetail } from "@/lib/budget-metrics";
 import { categoryDeltas } from "@/lib/category-deltas";
-import { MONTH_LABELS } from "@/lib/format";
+import { monthStrip } from "@/lib/month-strip";
+import { stepMonth } from "@/lib/month-nav";
+import { MONTH_NAMES } from "@/lib/format";
 import type { ImportResult } from "@/types/budget";
 
+const CARD = "flex flex-col gap-4 rounded-xl border bg-card p-5";
+const CARD_TITLE = "text-base font-semibold";
+
 export default function DashboardPage() {
-  const { year, setYear } = useBudgetPeriod();
+  const { year, setYear, setSelectedMonth } = useBudgetPeriod();
   const { setPending, setReport } = useBudgetSync();
   const { data, isPending, isError, error, metrics, activeMonth } = useBudgetGrid();
   const queryClient = useQueryClient();
@@ -134,21 +146,89 @@ export default function DashboardPage() {
 
     return (
       <div className="space-y-6">
-        {bar}
-        <MonthPanel
-          detail={detail}
-          monthLabel={MONTH_LABELS[detail.month]}
-          averages={metrics.averages}
-          deltas={deltas}
+        <MonthStrip
+          bars={monthStrip(metrics.months, 30)}
+          selectedMonth={activeMonth}
+          onSelect={setSelectedMonth}
+        />
+
+        {/* Duas colunas que empilham sozinhas: a da esquerda diz como foi o
+            mes, a da direita e onde se mexe. flex-wrap e nao grid com
+            breakpoint, porque a largura util depende da barra lateral e nao
+            so da janela. */}
+        <div className="flex flex-wrap items-start gap-6">
+          <div className="flex min-w-0 flex-[2_1_480px] flex-col gap-6">
+            <LeftOverCard detail={detail} averages={metrics.averages} />
+
+            <section className={CARD}>
+              <h2 className={CARD_TITLE}>Where it went</h2>
+              <GroupRows
+                byGroup={detail.byGroup}
+                emptyMessage="No expenses this month"
+              />
+            </section>
+
+            <section className={CARD}>
+              <h2 className={CARD_TITLE}>Unusual this month</h2>
+              <CategoryDeltas deltas={deltas} />
+            </section>
+          </div>
+
+          <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
+            {bar}
+            {/* Os numeros deste cartao sao da carteira inteira e nao do mes em
+                foco -- e o unico bloco desta pagina que nao muda quando se
+                troca de mes. */}
+            <InvestmentsOverview />
+          </div>
+        </div>
+
+        {/* Largura toda e nao numa das colunas: as etiquetas sao texto livre
+            do utilizador e nao cabem numa meia coluna. */}
+        <MonthPurchases
           year={year}
+          month={detail.month + 1}
+          monthLabel={MONTH_NAMES[detail.month]}
+          // O mesmo byGroup que alimenta o "Where it went": e dai que os
+          // cards herdam a cor de cada grupo.
+          byGroup={detail.byGroup}
         />
       </div>
     );
   }
 
+  const prev = stepMonth(activeMonth, -1);
+  const next = stepMonth(activeMonth, 1);
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Budget">
+      <PageHeader
+        // Sem mes em foco -- ano vazio ou ainda a carregar -- o titulo nao
+        // pode inventar um.
+        title={activeMonth === null ? "Budget" : MONTH_NAMES[activeMonth]}
+        subtitle={activeMonth === null ? undefined : String(year)}>
+        {activeMonth !== null && (
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Previous month"
+              disabled={prev === null}
+              onClick={() => setSelectedMonth(prev)}
+              className="size-10">
+              <ChevronLeftIcon />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Next month"
+              disabled={next === null}
+              onClick={() => setSelectedMonth(next)}
+              className="size-10">
+              <ChevronRightIcon />
+            </Button>
+          </div>
+        )}
         <BudgetYearPills />
       </PageHeader>
 

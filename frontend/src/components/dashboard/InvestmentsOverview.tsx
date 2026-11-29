@@ -63,30 +63,24 @@ export function InvestmentsOverview() {
   return (
     <Link
       href="/investments"
-      className="group block rounded-lg border p-4 transition-colors hover:bg-muted/50">
+      className="group block rounded-xl border bg-card p-5 outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-xs uppercase tracking-wide text-muted-foreground">
-          Investments
-        </h3>
-        <span className="text-xs text-muted-foreground group-hover:text-foreground">
+        <h2 className="text-base font-semibold">Investments</h2>
+        <span className="text-sm text-muted-foreground group-hover:text-foreground">
           View details →
         </span>
       </div>
 
       <div className="mt-3 flex flex-wrap items-baseline gap-x-8 gap-y-3">
         <div className="flex flex-col">
-          <span className="text-xs uppercase tracking-wide text-muted-foreground">
-            Total
-          </span>
+          <span className="text-sm text-muted-foreground">Total</span>
           <span className="text-xl font-semibold tabular-nums">
             {formatEur(total, hidden)}
           </span>
         </div>
 
         <div className="flex flex-col">
-          <span className="text-xs uppercase tracking-wide text-muted-foreground">
-            Unrealized P/L
-          </span>
+          <span className="text-sm text-muted-foreground">Unrealized P/L</span>
           <span
             className={
               up
@@ -100,9 +94,7 @@ export function InvestmentsOverview() {
         </div>
 
         <div className="flex flex-col">
-          <span className="text-xs uppercase tracking-wide text-muted-foreground">
-            Cash
-          </span>
+          <span className="text-sm text-muted-foreground">Cash</span>
           <span className="text-xl font-semibold tabular-nums">
             {formatEur(cash, hidden)}
           </span>

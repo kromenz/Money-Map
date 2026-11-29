@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MONTH_LABELS } from "@/lib/format";
+import { MONTH_NAMES, monthYearLabel } from "@/lib/format";
 import { groupCategories } from "@/lib/category-groups";
 import {
   addLabel,
@@ -28,6 +28,8 @@ import { suggestNotes } from "@/lib/note-suggestions";
 import { addExpense } from "@/services/expense.service";
 import { fetchNotes } from "@/services/notes.service";
 import type { GridRow } from "@/types/budget";
+
+const FIELD_LABEL = "text-sm font-medium text-muted-foreground";
 
 /**
  * Registar um lancamento sem abrir o Excel.
@@ -74,6 +76,10 @@ export function AddEntryBar({
   // escolhe uma etiqueta depois de a seta ter descido ate ela.
   const [highlight, setHighlight] = useState(-1);
   const listId = useId();
+  const amountId = useId();
+  const noteId = useId();
+  const categoryLabelId = useId();
+  const monthLabelId = useId();
 
   const queryClient = useQueryClient();
   // A lista inteira de uma vez e nao um pedido por letra: sao no maximo
@@ -110,7 +116,7 @@ export function AddEntryBar({
   // de mais para ler e desperdica a largura toda a repetir a mesma palavra. Com
   // o grupo em cabecalho, cada linha fica so com o nome.
   const grouped = groupCategories(categories);
-  const monthItems = MONTH_LABELS.map((label, i) => ({ value: i + 1, label }));
+  const monthItems = MONTH_NAMES.map((label, i) => ({ value: i + 1, label }));
 
   const suggestions = suggestNotes(knownNotes ?? [], note);
   const showSuggestions = notesOpen && suggestions.length > 0;
@@ -208,18 +214,21 @@ export function AddEntryBar({
   }
 
   return (
+    // Em coluna e com etiquetas por cima de cada campo. Era uma fila de seis
+    // controlos sem etiqueta, que se lia como uma barra de filtros; e a accao
+    // mais frequente da app, e agora tem um painel so seu.
     <form
       onSubmit={submit}
-      className="flex flex-wrap items-start gap-3 rounded-xl border bg-card p-3 shadow-sm">
+      className="flex flex-col gap-4 rounded-xl border bg-card p-5">
+      <h2 className="text-base font-semibold">Add an entry</h2>
+
       {/* Uma folha so com despesas nao ganha nada com um filtro de um botao so
-          -- nesse caso a barra fica exactamente como sempre esteve. */}
+          -- nesse caso o painel fica sem ele. */}
       {present.length > 1 && (
         <div
           role="group"
           aria-label="Section"
-          // 40px de altura, os mesmos dos campos ao lado: 36 do botao (h-9),
-          // 2 do padding e 2 da borda. Com p-0.5 dava 42 -- a borda conta.
-          className="flex items-center gap-0.5 rounded-md border bg-background p-px">
+          className="flex items-center gap-0.5 rounded-lg bg-muted p-1">
           {present.map((s) => (
             <Button
               key={s}
@@ -230,26 +239,61 @@ export function AddEntryBar({
               size="sm"
               aria-pressed={s === section}
               onClick={() => pickSection(s)}
-              className="h-9">
+              className="h-9 flex-1">
               {SECTION_LABELS[s]}
             </Button>
           ))}
         </div>
       )}
 
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={amountId} className={FIELD_LABEL}>
+          Amount
+        </label>
+        <div className="relative">
+          {/* O simbolo dentro do campo e nao ao lado: o valor e o unico numero
+              do painel e sem ele lia-se como uma quantidade qualquer. */}
+          <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-2xl font-semibold text-muted-foreground">
+            €
+          </span>
+          <Input
+            id={amountId}
+            inputMode="decimal"
+            placeholder="12,50"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            aria-invalid={tooManyDecimals}
+            aria-describedby={tooManyDecimals ? `${amountId}-error` : undefined}
+            // O campo maior do painel: e o que se escreve sempre, e o unico
+            // que nao tem valor por omissao.
+            className="h-16 w-full pl-11 text-3xl font-bold tracking-tight tabular-nums md:text-3xl"
+          />
+        </div>
+        {tooManyDecimals && (
+          <p id={`${amountId}-error`} className="text-xs text-destructive">
+            Use at most two decimal places
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        {/* A etiqueta nao pode usar htmlFor: o gatilho do Select e um botao do
+            base-ui, e e o aria-labelledby que o liga ao texto. */}
+        <span id={categoryLabelId} className={FIELD_LABEL}>
+          Category
+        </span>
       <Select
         items={categoryItems}
         value={categoryId}
         onValueChange={(v) => setCategoryId(v)}>
-        {/* data-[size=default]:h-10 e nao h-10: a altura do gatilho vem de uma
-            regra com data-attribute, que ganha a uma classe simples. Um h-10 a
-            seco era ignorado e o campo ficava 8px mais baixo do que o valor e o
-            botao ao lado. */}
+        {/* data-[size=default]:h-11 e nao h-11: a altura do gatilho vem de uma
+            regra com data-attribute, que ganha a uma classe simples. Um h-11 a
+            seco era ignorado e o campo ficava mais baixo do que os outros. */}
         <SelectTrigger
-          aria-label="Category"
-          className="min-w-56 px-3 data-[size=default]:h-10">
+          aria-labelledby={categoryLabelId}
+          className="w-full px-3 data-[size=default]:h-11">
           <TagIcon className="text-muted-foreground" />
-          <SelectValue placeholder="Category…" />
+          <SelectValue placeholder="Choose a category…" />
         </SelectTrigger>
         {/*
           alignItemWithTrigger a false: por omissao o painel sobrepoe-se ao
@@ -279,36 +323,20 @@ export function AddEntryBar({
           ))}
         </SelectContent>
       </Select>
-
-      <div className="flex flex-col gap-1">
-        <div className="relative">
-          {/* O simbolo dentro do campo e nao ao lado: o valor e o unico numero
-              da barra e sem ele lia-se como uma quantidade qualquer. */}
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
-            €
-          </span>
-          <Input
-            aria-label="Amount"
-            inputMode="decimal"
-            placeholder="12,50"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="h-10 w-32 pl-7 tabular-nums"
-          />
-        </div>
-        {tooManyDecimals && (
-          <p className="text-xs text-destructive">Use at most two decimal places</p>
-        )}
       </div>
 
-      {/* A lista sai por baixo do campo e nao empurra a barra: o formulario ja
-          quebra em varias linhas, e um campo que muda de altura ao escrever
-          fazia o botao de submeter fugir debaixo do rato. */}
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={noteId} className={FIELD_LABEL}>
+          What was it? <span className="font-normal">(optional)</span>
+        </label>
+      {/* A lista sai por baixo do campo e nao empurra o painel: um campo que
+          muda de altura ao escrever fazia o botao de submeter fugir debaixo do
+          rato. */}
       <div className="relative">
         <PencilIcon className="pointer-events-none absolute inset-y-0 left-3 my-auto size-3.5 text-muted-foreground" />
         <Input
-          aria-label="What was it"
-          placeholder="What was it? (optional)"
+          id={noteId}
+          placeholder="Weekly shop"
           value={note}
           onChange={(e) => {
             setNote(e.target.value);
@@ -331,7 +359,7 @@ export function AddEntryBar({
           // que o utilizador escreva 200 caracteres e so depois descubra que
           // a folha guardou 60.
           maxLength={60}
-          className="h-10 w-56 pl-9"
+          className="h-11 w-full pl-9"
         />
 
         {showSuggestions && (
@@ -339,7 +367,7 @@ export function AddEntryBar({
             id={listId}
             role="listbox"
             aria-label="Labels you have used"
-            className="absolute left-0 top-11 z-20 w-56 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+            className="absolute inset-x-0 top-12 z-20 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
             {suggestions.map((s, i) => (
               <li key={s.note}>
                 <button
@@ -366,7 +394,12 @@ export function AddEntryBar({
           </ul>
         )}
       </div>
+      </div>
 
+      <div className="flex flex-col gap-1.5">
+        <span id={monthLabelId} className={FIELD_LABEL}>
+          Month
+        </span>
       <Select
         items={monthItems}
         value={month}
@@ -374,8 +407,8 @@ export function AddEntryBar({
           if (v !== null) setMonth(v);
         }}>
         <SelectTrigger
-          aria-label="Month"
-          className="min-w-28 px-3 data-[size=default]:h-10">
+          aria-labelledby={monthLabelId}
+          className="w-full px-3 data-[size=default]:h-11">
           <CalendarIcon className="text-muted-foreground" />
           <SelectValue />
         </SelectTrigger>
@@ -387,14 +420,21 @@ export function AddEntryBar({
           ))}
         </SelectContent>
       </Select>
+      </div>
 
-      <Button type="submit" size="lg" disabled={!ready} className="h-10 px-4">
+      {/* O botao diz o mes e o ano de destino. O mes do campo e o ano em foco
+          podem nao ser os do titulo da pagina -- o campo comeca no mes do
+          calendario -- e um lancamento no mes errado so se descobria depois,
+          na folha. */}
+      <Button type="submit" size="lg" disabled={!ready} className="h-12 w-full px-4 text-[0.95rem]">
         <PlusIcon />
-        {busy ? "Adding…" : addLabel(section)}
+        {busy
+          ? "Adding…"
+          : `${addLabel(section)} to ${monthYearLabel(month - 1, year)}`}
       </Button>
 
       {error && (
-        <p role="alert" className="self-center text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
