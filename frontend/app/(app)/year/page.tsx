@@ -67,19 +67,27 @@ export default function YearPage() {
 
     return (
       <div className="space-y-6">
-        <YearSummary metrics={metrics} />
+        <YearSummary metrics={metrics} year={year} />
 
-        <CashflowChart
-          months={metrics.months}
-          averages={metrics.averages}
-          selectedMonth={activeMonth}
-          // Escolher um mes aqui e pedir para o ver: o detalhe do mes vive
-          // noutra pagina, e ficar nesta so mudava a barra realcada.
-          onSelectMonth={(month) => {
-            setSelectedMonth(month);
-            router.push("/dashboard");
-          }}
-        />
+        <div className="rounded-xl border bg-card p-5">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold">Month by month</h2>
+            <p className="text-sm text-muted-foreground">
+              Pick a month to see it in detail
+            </p>
+          </div>
+          <CashflowChart
+            months={metrics.months}
+            averages={metrics.averages}
+            selectedMonth={activeMonth}
+            // Escolher um mes aqui e pedir para o ver: o detalhe do mes vive
+            // noutra pagina, e ficar nesta so mudava a barra realcada.
+            onSelectMonth={(month) => {
+              setSelectedMonth(month);
+              router.push("/dashboard");
+            }}
+          />
+        </div>
 
         <div className="rounded-xl border bg-card p-5">
           <h2 className="mb-3 text-base font-semibold">Where it went this year</h2>

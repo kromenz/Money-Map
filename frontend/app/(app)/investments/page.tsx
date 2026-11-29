@@ -4,6 +4,7 @@ import { useState } from "react";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { Skeleton } from "@/components/ui/skeleton";
 import { fetchChart, fetchOverview, syncNow } from "@/services/t212.service";
 import { PortfolioSummary } from "@/components/t212/PortfolioSummary";
 import { SyncStatus } from "@/components/t212/SyncStatus";
@@ -133,7 +134,13 @@ export default function InvestmentsPage() {
     return (
       <div className="max-w-6xl space-y-6">
         <PageHeader title="Investments" />
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        {/* A forma da pagina: resumo, grafico, tabela. */}
+        <div className="space-y-8" aria-hidden="true">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-72 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+        <span className="sr-only">Loading…</span>
       </div>
     );
   }
@@ -166,7 +173,7 @@ export default function InvestmentsPage() {
           <PortfolioChart points={chart.data ?? []} />
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-medium">Holdings</h2>
+            <h2 className="text-base font-semibold">Holdings</h2>
             <HoldingsTable holdings={data.holdings} />
           </section>
 

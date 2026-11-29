@@ -60,7 +60,7 @@ export function PendingNotice({
   return (
     <div
       role="status"
-      className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
+      className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4">
       {view.showApply && (
         <div className="flex items-center gap-4">
           <p className="min-w-0 flex-1 text-sm">
@@ -77,7 +77,7 @@ export function PendingNotice({
             type="button"
             onClick={onApply}
             disabled={busy}
-            className="shrink-0 rounded-md border px-3 py-1 text-sm hover:bg-muted disabled:opacity-50">
+            className="shrink-0 h-10 rounded-lg border px-3 text-sm hover:bg-muted disabled:opacity-50">
             {busy ? "Applying…" : "Apply now"}
           </button>
         </div>
@@ -118,7 +118,7 @@ export function PendingNotice({
                   type="button"
                   onClick={() => void discard(r.id)}
                   disabled={!view.canDiscard}
-                  className="shrink-0 rounded-md border px-3 py-1 text-sm hover:bg-muted disabled:opacity-50">
+                  className="shrink-0 h-10 rounded-lg border px-3 text-sm hover:bg-muted disabled:opacity-50">
                   {discarding === r.id ? "Discarding…" : "Discard"}
                 </button>
               </li>

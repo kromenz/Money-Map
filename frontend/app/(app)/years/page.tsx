@@ -90,7 +90,7 @@ export default function YearsPage() {
     }
     if (shown.length === 0) {
       return (
-        <div className="rounded-lg border p-8 text-center">
+        <div className="rounded-xl border bg-card p-8 text-center">
           <p className="font-medium">Nothing imported yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Import a workbook on the dashboard and it will show up here.
@@ -102,7 +102,7 @@ export default function YearsPage() {
     // dava a entender que sim.
     if (shown.length === 1) {
       return (
-        <div className="rounded-lg border p-8 text-center">
+        <div className="rounded-xl border bg-card p-8 text-center">
           <p className="font-medium">Only {shown[0]} has data</p>
           <p className="mt-1 text-sm text-muted-foreground">
             There is nothing to compare it against yet. Import another year to
@@ -122,14 +122,14 @@ export default function YearsPage() {
           </p>
         )}
         <section className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground">
+          <h2 className="text-base font-semibold">
             Year by year
           </h2>
           <YearTotalsChart totals={totals} />
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-medium text-muted-foreground">
+          <h2 className="text-base font-semibold">
             Savings, running total
           </h2>
           <CumulativeChart series={series} />

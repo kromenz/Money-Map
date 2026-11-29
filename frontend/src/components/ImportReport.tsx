@@ -7,7 +7,7 @@ import { MONTH_LABELS } from "@/lib/format";
  */
 export function ImportReport({ result }: { result: ImportResult }) {
   return (
-    <div className="space-y-3 rounded-lg border p-4 text-sm">
+    <div className="space-y-3 rounded-xl border p-4 text-sm">
       {result.allMatch && (
         <p>
           {result.structure.categories} categories in{" "}

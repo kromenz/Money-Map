@@ -5,37 +5,52 @@ import { useHiddenValues } from "@/context/HiddenValuesContext";
 import type { YearMetrics } from "@/lib/budget-metrics";
 
 /**
- * Os cinco numeros do ano em linha, nao em cartoes empilhados: as duas linhas
- * tracejadas do CashflowChart ja dizem as medias, e cartoes grandes a repetir
- * totais ao lado disso roubavam a largura de que o grafico precisa.
+ * Os numeros do ano, com um a mandar: o que se poupou. Os outros tres apoiam.
  *
- * Sem o ano escrito: as setas do cabecalho ja dizem qual e o ano que se esta a
- * ver, e repeti-lo aqui era so ruido.
+ * Eram cinco em fila com o mesmo tamanho, e a mesma fila repetia-se no mes
+ * logo abaixo -- lia-se duas vezes a mesma coisa sem saber qual era qual.
+ * Em linha e nao em cartoes empilhados: as duas linhas tracejadas do
+ * CashflowChart ja dizem as medias, e cartoes grandes a repetir totais ao lado
+ * disso roubavam a largura de que o grafico precisa.
+ *
+ * O ano escreve-se aqui porque a etiqueta do numero principal precisa dele
+ * para ser uma frase ("Saved in 2026"); o selector do cabecalho continua a ser
+ * onde se troca.
  */
-export function YearSummary({ metrics }: { metrics: YearMetrics }) {
+export function YearSummary({ metrics, year }: { metrics: YearMetrics; year: number }) {
   const hidden = useHiddenValues();
 
-  // A taxa de poupanca fica de fora do tapume de proposito: e uma razao entre
-  // dois montantes, nao diz nenhum deles, e e o que resta para ler quando os
-  // euros estao escondidos.
   const items: { label: string; value: string }[] = [
     { label: "In", value: formatEur(metrics.income, hidden) },
     { label: "Out", value: formatEur(metrics.expenses, hidden) },
-    { label: "Saved", value: formatEur(metrics.savings, hidden) },
-    { label: "Savings rate", value: formatPercent(metrics.savingsRate) },
     { label: "Left over", value: formatEur(metrics.unallocated, hidden) },
   ];
 
   return (
-    <div className="flex flex-wrap items-baseline justify-center gap-x-8 gap-y-3">
-      {items.map((i) => (
-        <div key={i.label} className="flex flex-col">
-          <span className="text-xs uppercase tracking-wide text-muted-foreground">
-            {i.label}
-          </span>
-          <span className="text-xl font-semibold tabular-nums">{i.value}</span>
-        </div>
-      ))}
+    <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium text-muted-foreground">
+          Saved in {year}
+        </span>
+        <span className="text-5xl font-bold tracking-tight tabular-nums">
+          {formatEur(metrics.savings, hidden)}
+        </span>
+        {/* A taxa de poupanca fica de fora do tapume de proposito: e uma razao
+            entre dois montantes, nao diz nenhum deles, e e o que resta para ler
+            quando os euros estao escondidos. */}
+        <span className="text-sm text-muted-foreground">
+          {formatPercent(metrics.savingsRate)} of what came in
+        </span>
+      </div>
+
+      <dl className="flex flex-wrap gap-x-10 gap-y-3">
+        {items.map((i) => (
+          <div key={i.label} className="flex flex-col gap-1">
+            <dt className="text-sm text-muted-foreground">{i.label}</dt>
+            <dd className="text-2xl font-semibold tabular-nums">{i.value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

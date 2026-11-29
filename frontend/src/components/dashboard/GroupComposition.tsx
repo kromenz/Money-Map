@@ -66,7 +66,7 @@ export function GroupComposition({
         {positive.map((g, i) => (
           // Indice na chave, nao o nome: um grupo importado chamado "Other"
           // colidia com o rotulo sintetico do tecto de cinco grupos.
-          <li key={i} className="flex items-center gap-1.5 text-xs">
+          <li key={i} className="flex items-center gap-1.5 text-sm">
             <span
               className="size-2.5 shrink-0 rounded-[3px]"
               style={{ background: SLOTS[i] }}

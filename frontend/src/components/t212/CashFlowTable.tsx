@@ -34,7 +34,7 @@ export function CashFlowTable() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium">Cash</h2>
+      <h2 className="text-base font-semibold">Cash</h2>
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

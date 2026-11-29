@@ -6,7 +6,7 @@
  */
 export function NotConfigured() {
   return (
-    <div className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+    <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
       <p className="mb-2 font-medium text-foreground">
         Trading 212 is not configured
       </p>

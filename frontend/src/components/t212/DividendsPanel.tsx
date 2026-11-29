@@ -42,7 +42,7 @@ export function DividendsPanel() {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-sm font-medium">Dividends</h2>
+        <h2 className="text-base font-semibold">Dividends</h2>
         <div className="flex items-center gap-3 text-sm">
           <button type="button" onClick={() => setYear((y) => y - 1)} className="text-muted-foreground hover:text-foreground">←</button>
           <span className="tabular-nums">{year}</span>
