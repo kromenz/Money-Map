@@ -155,7 +155,10 @@ export async function locateCells(
 
     const months = hasMonths(ws, r);
 
-    if (label === "") {
+    // A segunda condicao e a mesma do isNamedSubtotal de budget.parser.ts: a
+    // folha de 2026 escreve "Total <grupo>" na linha de subtotal, que antes
+    // nao tinha rotulo. So o rotulo exacto do grupo em que se esta.
+    if (label === "" || (group !== "" && label === `Total ${group}`)) {
       // Subtotal de grupo. Exige meses numericos para que uma linha em branco
       // dentro de um grupo nao seja lida como o subtotal desse grupo.
       if (group !== "" && months) {

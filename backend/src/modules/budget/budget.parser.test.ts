@@ -133,6 +133,59 @@ describe("parseBudgetWorkbook", () => {
   });
 });
 
+describe("subtotais de grupo com nome", () => {
+  // A folha de 2026 passou a escrever "Total Transportation" na linha de
+  // subtotal, que antes nao tinha rotulo. Lida como categoria, a linha
+  // duplicava a despesa de cada mes e a verificacao recusava o import inteiro.
+  let plain: ParsedWorkbook;
+  let named: ParsedWorkbook;
+
+  beforeAll(async () => {
+    plain = await parseBudgetWorkbook(await buildFixtureWorkbook(), 2026);
+    named = await parseBudgetWorkbook(
+      await buildFixtureWorkbook({ namedSubtotals: true }),
+      2026
+    );
+  });
+
+  it("nao le a linha Total <grupo> como categoria", () => {
+    expect(named.categories.map((c) => c.name)).not.toContain(
+      "Total Personal and Family"
+    );
+    expect(named.categories).toEqual(plain.categories);
+  });
+
+  it("nao cria celulas a partir do subtotal", () => {
+    expect(named.cells).toEqual(plain.cells);
+  });
+
+  it("le-a como o subtotal do grupo, tal como a linha sem rotulo", () => {
+    expect(named.checksums.groups).toEqual(plain.checksums.groups);
+    expect(
+      named.checksums.groups["expenses/Personal and Family"].months[0]
+    ).toBeCloseTo(129.78, 2);
+  });
+
+  it("uma categoria chamada Total de outra coisa continua a ser categoria", async () => {
+    // So o rotulo exacto "Total <grupo em que se esta>" e subtotal. Qualquer
+    // outro "Total ..." e uma categoria a que o utilizador deu esse nome.
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(
+      (await buildFixtureWorkbook({ namedSubtotals: true })) as unknown as ArrayBuffer
+    );
+    const ws = wb.worksheets[0];
+    for (let r = 1; r <= ws.rowCount; r += 1) {
+      if (ws.getCell(r, 2).value === "Gym") ws.getCell(r, 2).value = "Total Fitness";
+    }
+    const parsed = await parseBudgetWorkbook(
+      Buffer.from(await wb.xlsx.writeBuffer()),
+      2026
+    );
+    expect(parsed.categories.map((c) => c.name)).toContain("Total Fitness");
+  });
+});
+
 describe("ficheiros que nao sao folhas de orcamento", () => {
   it("um ficheiro que nem sequer e um zip da WorkbookFormatError", async () => {
     // Sem este guard o erro do exceljs escapava e o controller devolvia 500.

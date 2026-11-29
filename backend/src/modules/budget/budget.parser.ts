@@ -54,6 +54,25 @@ const SECTION_LABELS: Record<string, Section> = {
 const SECTION_END_LABEL = "Monthly Totals";
 
 /**
+ * A linha de subtotal de um grupo quando a folha lhe da nome: "Total
+ * Transportation" dentro do grupo Transportation.
+ *
+ * A folha de 2025 deixava essa linha sem rotulo; a de 2026 passou a
+ * escreve-lo. Sem esta regra a linha era lida como mais uma categoria, a
+ * despesa de cada mes saia a dobrar, e a verificacao recusava o import.
+ *
+ * So o rotulo exacto do grupo em que se esta. Um "Total ..." qualquer continua
+ * a ser uma categoria a que o utilizador deu esse nome -- adivinhar mais do
+ * que isto fazia desaparecer categorias verdadeiras.
+ *
+ * O locateCells do frontend (sheet-locate.ts) tem a mesma regra, de
+ * proposito: os dois tem de classificar cada linha da mesma maneira.
+ */
+export function isNamedSubtotal(label: string, group: string): boolean {
+  return group !== "" && label === `Total ${group}`;
+}
+
+/**
  * As celulas com dados sao quase todas formulas (=42.88+11.39). O exceljs
  * devolve {formula, result} nesses casos, e o numero cru nos outros.
  */
@@ -194,7 +213,7 @@ export async function parseBudgetWorkbook(
       continue;
     }
 
-    if (label === "") {
+    if (label === "" || isNamedSubtotal(label, group)) {
       // Subtotal de grupo. Exige meses numericos para que uma linha em branco
       // dentro de um grupo nao seja lida como o subtotal desse grupo.
       if (group !== "" && hasMonths) {
