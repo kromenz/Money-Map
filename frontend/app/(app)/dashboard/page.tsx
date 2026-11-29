@@ -28,6 +28,15 @@ import type { ImportResult } from "@/types/budget";
 const CARD = "flex flex-col gap-4 rounded-xl border bg-card p-5";
 const CARD_TITLE = "text-base font-semibold";
 
+// As duas colunas da pagina. As chaves existem para o painel de registo manter
+// o estado entre ramos -- ver o withPanel la em baixo.
+const COLS = "cols";
+const MAIN = "main";
+const SIDE = "side";
+const COLS_CLASS = "flex flex-wrap items-start gap-6";
+const MAIN_CLASS = "flex min-w-0 flex-[2_1_480px] flex-col gap-6";
+const SIDE_CLASS = "flex min-w-0 flex-[1_1_300px] flex-col gap-6";
+
 export default function DashboardPage() {
   const { year, setYear, setSelectedMonth } = useBudgetPeriod();
   const { setPending, setReport } = useBudgetSync();
@@ -91,18 +100,35 @@ export default function DashboardPage() {
       />
     );
 
+    // Os ramos de recuperacao usam as mesmas duas colunas do caminho feliz, com
+    // as mesmas chaves (COLS, MAIN, SIDE). Nao e so arrumacao: e o que faz o
+    // React tratar o painel de registo como o mesmo componente quando a pagina
+    // troca de ramo. Sem isto, o primeiro lancamento de um ano vazio -- que
+    // faz a pagina passar de "No movement" para o caminho feliz -- ou uma
+    // falha num refetch a meio de escrever desmontavam o painel e apagavam o
+    // que la estava.
+    const withPanel = (main: React.ReactNode) => (
+      <div className="space-y-6">
+        <div key={COLS} className={COLS_CLASS}>
+          <div key={MAIN} className={MAIN_CLASS}>
+            {main}
+          </div>
+          <div key={SIDE} className={SIDE_CLASS}>
+            {bar}
+          </div>
+        </div>
+      </div>
+    );
+
     // Uma falha no carregamento nao pode deixar o utilizador sem forma de
     // importar -- a zona fica ao lado do erro, tal como no caminho feliz.
     if (isError) {
-      return (
-        <div className="space-y-6">
-          {bar}
-          <div className="flex flex-wrap items-start gap-6">
-            {dropZone}
-            <p className="text-destructive">
-              Could not load the dashboard: {error?.message}
-            </p>
-          </div>
+      return withPanel(
+        <div className="flex flex-wrap items-start gap-6">
+          {dropZone}
+          <p className="text-destructive">
+            Could not load the dashboard: {error?.message}
+          </p>
         </div>
       );
     }
@@ -111,15 +137,12 @@ export default function DashboardPage() {
     // largar e o proprio estado vazio -- a mensagem "importa acima" apontava
     // para o componente que agora esta aqui.
     if (!data || data.rows.length === 0) {
-      return (
-        <div className="space-y-6">
-          {bar}
-          <ImportWorkbook
-            year={year}
-            onImportStart={() => setReport(null)}
-            onImported={handleImported}
-          />
-        </div>
+      return withPanel(
+        <ImportWorkbook
+          year={year}
+          onImportStart={() => setReport(null)}
+          onImported={handleImported}
+        />
       );
     }
 
@@ -128,17 +151,14 @@ export default function DashboardPage() {
     // isso este caso e real e nao deve pedir uma importacao que ja foi feita --
     // a "Full table" mostra a estrutura toda.
     if (activeMonth === null || !metrics || !detail) {
-      return (
-        <div className="space-y-6">
-          {bar}
-          <div className="flex flex-wrap items-start gap-6">
-            {dropZone}
-            <div className="min-w-0 flex-1 rounded-xl border bg-card p-8 text-center">
-              <p className="font-medium">No movement in {year}</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                The categories are imported, but no month has any amounts yet.
-              </p>
-            </div>
+      return withPanel(
+        <div className="flex flex-wrap items-start gap-6">
+          {dropZone}
+          <div className="min-w-0 flex-1 rounded-xl border bg-card p-8 text-center">
+            <p className="font-medium">No movement in {year}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              The categories are imported, but no month has any amounts yet.
+            </p>
           </div>
         </div>
       );
@@ -156,8 +176,8 @@ export default function DashboardPage() {
             mes, a da direita e onde se mexe. flex-wrap e nao grid com
             breakpoint, porque a largura util depende da barra lateral e nao
             so da janela. */}
-        <div className="flex flex-wrap items-start gap-6">
-          <div className="flex min-w-0 flex-[2_1_480px] flex-col gap-6">
+        <div key={COLS} className={COLS_CLASS}>
+          <div key={MAIN} className={MAIN_CLASS}>
             <LeftOverCard detail={detail} averages={metrics.averages} />
 
             <section className={CARD}>
@@ -174,7 +194,7 @@ export default function DashboardPage() {
             </section>
           </div>
 
-          <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
+          <div key={SIDE} className={SIDE_CLASS}>
             {bar}
             {/* Os numeros deste cartao sao da carteira inteira e nao do mes em
                 foco -- e o unico bloco desta pagina que nao muda quando se

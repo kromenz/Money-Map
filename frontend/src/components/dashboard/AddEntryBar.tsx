@@ -239,7 +239,7 @@ export function AddEntryBar({
               size="sm"
               aria-pressed={s === section}
               onClick={() => pickSection(s)}
-              className="h-9 flex-1">
+              className="h-10 flex-1">
               {SECTION_LABELS[s]}
             </Button>
           ))}
@@ -381,7 +381,7 @@ export function AddEntryBar({
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setHighlight(i)}
                   onClick={() => pickNote(s.note)}
-                  className={`flex w-full items-baseline justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm ${
+                  className={`flex w-full items-baseline justify-between gap-2 rounded-sm px-2 py-2.5 text-left text-sm ${
                     i === highlight ? "bg-accent text-accent-foreground" : ""
                   }`}>
                   <span className="truncate">{s.note}</span>

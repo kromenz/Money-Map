@@ -2,7 +2,7 @@
 
 import { formatEur, formatPercent } from "@/lib/format";
 import { useHiddenValues } from "@/context/HiddenValuesContext";
-import { deltaVsAverage } from "@/lib/budget-metrics";
+import { deltaVsAverage, isActiveMonth } from "@/lib/budget-metrics";
 import { flowSegments } from "@/lib/flow-segments";
 import type { MonthDetail, MonthAverages } from "@/lib/budget-metrics";
 
@@ -60,7 +60,10 @@ export function LeftOverCard({
   // A mesma regra que os cartoes de KPI tinham: um desvio de menos de 0.5% e
   // ruido de arredondamento, nao noticia.
   const delta = deltaVsAverage(detail.expenses, averages.expenses);
-  const showDelta = delta !== null && Math.abs(delta) >= 0.005;
+  // Um mes sem movimento nao tem desvio para mostrar: "100% abaixo da media"
+  // era verdade e nao dizia nada. A faixa deixa escolher esses meses.
+  const active = isActiveMonth(detail);
+  const showDelta = active && delta !== null && Math.abs(delta) >= 0.005;
   const up = (delta ?? 0) > 0;
 
   // A ordem e a da barra. Um segmento sem comprimento nao se desenha: a folga
@@ -113,8 +116,10 @@ export function LeftOverCard({
               {up ? "▲" : "▼"} {Math.abs(Math.round((delta as number) * 100))}% vs
               average
             </span>
-          ) : (
+          ) : active ? (
             "in line with the average"
+          ) : (
+            "no movement this month"
           )}
         </Figure>
         <Figure
@@ -123,7 +128,11 @@ export function LeftOverCard({
           value={formatEur(detail.savings, hidden)}>
           {/* A taxa fica fora do tapume: e uma razao entre dois montantes, nao
               diz nenhum deles. */}
-          {formatPercent(detail.savingsRate)} of income
+          {/* Sem receita nao ha taxa: o formatPercent devolvia um travessao e
+              a linha ficava "— of income". */}
+          {detail.savingsRate === null
+            ? "no income this month"
+            : `${formatPercent(detail.savingsRate)} of income`}
         </Figure>
         <Figure
           color={SERIES.leftOver}
