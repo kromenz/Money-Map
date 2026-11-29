@@ -7,6 +7,7 @@ import { flowSegments } from "@/lib/flow-segments";
 import type { MonthDetail, MonthAverages } from "@/lib/budget-metrics";
 
 const SERIES = {
+  income: "var(--chart-income)",
   expenses: "var(--chart-expenses)",
   savings: "var(--chart-savings)",
   leftOver: "var(--flow-left)",
@@ -79,6 +80,11 @@ export function LeftOverCard({
   const showDelta = active && delta !== null && Math.abs(delta) >= 0.005;
   const up = (delta ?? 0) > 0;
 
+  const incomeDelta = deltaVsAverage(detail.income, averages.income);
+  const showIncomeDelta =
+    detail.income > 0 && incomeDelta !== null && Math.abs(incomeDelta) >= 0.005;
+  const incomeUp = (incomeDelta ?? 0) > 0;
+
   // A ordem e a da barra. Um segmento sem comprimento nao se desenha: a folga
   // de 2px entre segmentos deixava la uma risca que nao media nada.
   const segments = (["expenses", "savings", "leftOver"] as const).filter(
@@ -119,6 +125,21 @@ export function LeftOverCard({
       )}
 
       <dl className="flex flex-wrap gap-x-10 gap-y-4">
+        {/* O que entrou vem primeiro: e o todo que a barra parte, e os tres
+            blocos seguintes sao as suas fatias. Sem cor de alarme no desvio --
+            ganhar menos do que a media nao e um erro de quem regista. */}
+        <Figure
+          color={SERIES.income}
+          label="Came in"
+          value={formatEur(detail.income, hidden)}>
+          {showIncomeDelta
+            ? `${incomeUp ? "▲" : "▼"} ${Math.abs(
+                Math.round((incomeDelta as number) * 100)
+              )}% vs average`
+            : detail.income > 0
+              ? "in line with the average"
+              : "no income this month"}
+        </Figure>
         <Figure
           color={SERIES.expenses}
           label="Spent"
@@ -159,7 +180,7 @@ export function LeftOverCard({
           {flow.overspent
             ? "spent more than came in"
             : carried
-              ? `of ${formatEur(detail.income, hidden)} that came in`
+              ? "came in, minus spent and saved"
               : "not yet given a job"}
         </Figure>
       </dl>
