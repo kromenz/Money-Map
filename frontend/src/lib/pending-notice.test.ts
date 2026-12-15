@@ -1,5 +1,21 @@
 import { describe, it, expect } from "vitest";
-import { pendingNoticeView } from "./pending-notice";
+import { missingWorkbookYears, pendingNoticeView } from "./pending-notice";
+
+describe("missingWorkbookYears", () => {
+  it("so os anos parados por falta de livro, sem repetidos", () => {
+    expect(
+      missingWorkbookYears([
+        { year: 2027, reason: "there is no sheet for 2027 in the budget folder" },
+        { year: 2026, reason: "the sheet for 2026 could not be updated" },
+        { year: 2027, reason: "there is no sheet for 2027 in the budget folder" },
+      ])
+    ).toEqual([2027]);
+  });
+
+  it("sem falhas, nada a oferecer", () => {
+    expect(missingWorkbookYears([])).toEqual([]);
+  });
+});
 
 const view = (over: Partial<Parameters<typeof pendingNoticeView>[0]>) =>
   pendingNoticeView({ count: 0, rejected: 0, busy: false, discarding: false, ...over });

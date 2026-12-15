@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useHiddenValues } from "@/context/HiddenValuesContext";
 import { formatEur, MONTH_LABELS } from "@/lib/format";
-import { pendingNoticeView } from "@/lib/pending-notice";
+import { missingWorkbookYears, pendingNoticeView } from "@/lib/pending-notice";
+import { CreateYearWorkbookButton } from "@/components/shell/CreateYearWorkbook";
 import type { FlushResponse, RejectedPending } from "@/types/expense";
 
 /**
@@ -38,6 +39,9 @@ export function PendingNotice({
   // Um id de cada vez: dois cliques seguidos na mesma linha mandavam dois
   // pedidos, e o segundo so servia para confundir.
   const [discarding, setDiscarding] = useState<string | null>(null);
+  // O aviso de sucesso de cada ano criado daqui, ate a falha desse ano sair.
+  const [created, setCreated] = useState<Record<number, string>>({});
+  const missingYears = missingWorkbookYears(failures);
 
   const view = pendingNoticeView({
     count,
@@ -93,6 +97,24 @@ export function PendingNotice({
             </li>
           ))}
         </ul>
+      )}
+
+      {/* Entradas paradas num ano sem livro: o livro cria-se daqui, e o
+          "Apply now" de cima escreve-as la a seguir. */}
+      {missingYears.map((year) =>
+        created[year] !== undefined ? (
+          <p key={year} className="text-sm">
+            {created[year]}
+          </p>
+        ) : (
+          <div key={year} className="flex flex-col items-start gap-1">
+            <CreateYearWorkbookButton
+              year={year}
+              className="h-10 rounded-lg border px-3 text-sm hover:bg-muted disabled:opacity-50"
+              onCreated={(message) => setCreated((all) => ({ ...all, [year]: message }))}
+            />
+          </div>
+        )
       )}
 
       {rejected.length > 0 && (
