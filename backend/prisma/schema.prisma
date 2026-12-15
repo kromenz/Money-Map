@@ -197,6 +197,9 @@ model PendingExpense {
   /// gasto registado com o Excel aberto chegava a folha sem nome -- a fila
   /// perdia em silencio o que o utilizador escreveu.
   note      String?
+  /// O dia do gasto. Num livro com a tabela Transactions uma linha sem data
+  /// nao conta. Opcional so pelas entradas de antes: o flush da-lhes o dia 1.
+  date      DateTime? @db.Date
   createdAt DateTime @default(now())
 
   @@index([userId, year])

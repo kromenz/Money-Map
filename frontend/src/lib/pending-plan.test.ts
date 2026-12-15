@@ -11,6 +11,7 @@ const row = (over: Partial<PendingExpense>): PendingExpense => ({
   name: "Groceries",
   amount: "12.50",
   note: null,
+  date: null,
   ...over,
 });
 
@@ -78,5 +79,18 @@ describe("groupPendingByYear, a etiqueta", () => {
   it("sem etiqueta na fila nao se inventa nenhuma", () => {
     const [batch] = groupPendingByYear([row({ note: null })]);
     expect(batch.expenses[0].note).toBeUndefined();
+  });
+});
+
+describe("groupPendingByYear, a data", () => {
+  it("a data da fila vai tal e qual para a linha da tabela", () => {
+    const [batch] = groupPendingByYear([row({ month: 12, date: "2026-12-12" })]);
+    expect(batch.expenses[0].date).toBe("2026-12-12");
+  });
+
+  it("uma entrada antiga sem data leva o dia 1 do seu mes", () => {
+    // Em 2027 uma linha sem data nao conta: o mes sai vazio.
+    const [batch] = groupPendingByYear([row({ year: 2026, month: 11, date: null })]);
+    expect(batch.expenses[0].date).toBe("2026-11-01");
   });
 });

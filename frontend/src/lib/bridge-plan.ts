@@ -1,5 +1,6 @@
 import type { NewExpense } from "@/types/expense";
 import type { SheetEdit } from "@/types/bridge";
+import { lastDayOfMonth } from "./excel-date";
 
 export type BridgeYearBatch = {
   year: number;
@@ -43,6 +44,8 @@ export function groupEditsByYear(edits: SheetEdit[]): BridgeYearBatch[] {
       month: edit.month,
       amount: delta,
       note: edit.note,
+      // A ponte escreve totais do mes: a linha fica no ultimo dia dele.
+      date: lastDayOfMonth(edit.year, edit.month),
     });
     batch.written.push({ externalId: edit.externalId, amount: edit.amount });
   }

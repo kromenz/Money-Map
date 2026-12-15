@@ -95,7 +95,14 @@ describe("toPendingInput", () => {
       name: "Supermercado",
       amount: "2.50",
       note: "Continente",
+      date: "2026-10-14",
     });
+  });
+
+  it("leva a data do telemovel, para a linha da tabela ter o dia certo", () => {
+    expect(toPendingInput(inboxEntrySchema.parse(entry({ date: "2026-12-12" }))).date).toBe(
+      "2026-12-12"
+    );
   });
 
   it("uma nota so de espacos e sem nota", () => {
