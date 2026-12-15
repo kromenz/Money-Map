@@ -281,6 +281,25 @@ describe("buildNextYearWorkbook", () => {
     expect(parsed.parcelMismatches).toEqual([]);
   });
 
+  it("drops the source's filter and sort, which point at rows that are gone", async () => {
+    // Como o 2026 real: filtro de NOV/DEC no Month e uma ordenacao guardada.
+    const files = unzipSync(await buildTransactionsBook());
+    const tablePath = resolveWorkbookParts(files).transactions.tablePath;
+    const table = decode(files[tablePath]).replace(
+      /<autoFilter\b([^>]*?)\/>/,
+      '<autoFilter$1><filterColumn colId="1"><filters><filter val="DEC"/><filter val="NOV"/></filters></filterColumn></autoFilter>' +
+        '<sortState ref="C8:F12"><sortCondition descending="1" ref="F2:F40"/></sortState>'
+    );
+    expect(table).toContain("<sortState");
+    files[tablePath] = encode(table);
+
+    const out = unzipSync(buildNextYearWorkbook(zipSync(files)).bytes);
+    const next = decode(out[tablePath]);
+    expect(next).not.toContain("sortState");
+    expect(next).not.toContain("filterColumn");
+    expect(/<autoFilter\b[^>]*\bref="B2:F3"[^>]*\/>/.test(next)).toBe(true);
+  });
+
   it("refuses a source without the Transactions table", () => {
     const old = new Uint8Array(
       readFileSync(path.resolve(__dirname, "__fixtures__/budget-2026.xlsx"))

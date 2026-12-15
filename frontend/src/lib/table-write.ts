@@ -212,6 +212,25 @@ type RowCells = Map<string, string | null>;
  * todas por ordem de coluna. A etiqueta de abertura (com o `spans`) fica como
  * estava; uma `<row .../>` passa a forma aberta.
  */
+/**
+ * Uma celula que e a mestra de uma formula partilhada (`<f t="shared" ref=..
+ * si=..>`) nao pode perder o `<f>`: as filhas (`<f t="shared" si=../>`) ficavam
+ * sem formula e o Excel pedia para reparar o ficheiro. Se a celula nova tambem
+ * e formula (o Month calculado), guarda-se o `<f>` da mestra e so muda a cache;
+ * se nao for, recusa-se em vez de estragar o livro.
+ */
+function keepSharedMaster(existing: string | undefined, next: string): string {
+  if (existing === undefined) return next;
+  const master = /<f\b(?=[^>]*\bt="shared")(?=[^>]*\bref=")[^>]*>[\s\S]*?<\/f>/.exec(existing);
+  if (!master) return next;
+  if (!/<f\b[^>]*>[\s\S]*?<\/f>/.test(next)) {
+    throw new SheetWriteError(
+      "A linha vazia da tabela tem uma formula partilhada noutra coluna: nao a sei preencher"
+    );
+  }
+  return next.replace(/<f\b[^>]*>[\s\S]*?<\/f>/, () => master[0]);
+}
+
 function mergeRow(rowXml: string, cells: RowCells): string {
   const open = /^<row\b[^>]*?\/?>/.exec(rowXml);
   if (!open) throw new SheetWriteError(`Linha com forma inesperada: ${rowXml.slice(0, 40)}`);
@@ -228,7 +247,7 @@ function mergeRow(rowXml: string, cells: RowCells): string {
   for (const c of existing) byCol.set(c.col, c.xml);
   for (const [col, xml] of cells) {
     if (xml === null) byCol.delete(col);
-    else byCol.set(col, xml);
+    else byCol.set(col, keepSharedMaster(byCol.get(col), xml));
   }
 
   const ordered = [...byCol.entries()]

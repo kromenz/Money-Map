@@ -751,6 +751,13 @@ function emptyTable(
   const newRef = `${info.firstCol}${info.firstRow}:${info.lastCol}${dataFirst}`;
   const setRef = (open: string) => open.replace(/(\sref=")[^"]*(")/, (_, a: string, b: string) => `${a}${newRef}${b}`);
   let table = tableXml.replace(/<table\b[^>]*>/, setRef).replace(/<autoFilter\b[^>]*?\/?>/, setRef);
+  // Os filtros e a ordenacao do ano anterior ficam para tras: o sortState
+  // apontava para linhas que ja nao existem (o Excel pedia para reparar) e um
+  // filtro de NOV/DEC esconderia as linhas de janeiro.
+  table = table
+    .replace(/<sortState\b[^>]*?(?:\/>|>[\s\S]*?<\/sortState>)/g, "")
+    .replace(/<filterColumn\b[^>]*?(?:\/>|>[\s\S]*?<\/filterColumn>)/g, "")
+    .replace(/(<autoFilter\b[^>]*?)>\s*<\/autoFilter>/, "$1/>");
 
   const calc = `<calculatedColumnFormula>${escapeXmlText(formula)}</calculatedColumnFormula>`;
   const monthColumn = /<tableColumn\b[^>]*\bname="Month"[^>]*?(?:\/>|>[\s\S]*?<\/tableColumn>)/.exec(table);

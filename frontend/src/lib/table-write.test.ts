@@ -358,6 +358,30 @@ describe("appendTableRows", () => {
     expect(rowXml(out.sheetXml, 5)).toBe('<row r="5"><c r="H5"><v>7</v></c></row>');
   });
 
+  it("keeps a shared-formula master in the Month cell of the row it fills", () => {
+    const sheetXml =
+      '<worksheet><dimension ref="B2:F5"/><sheetData>' +
+      '<row r="2"><c r="B2" t="inlineStr"><is><t>Date</t></is></c></row>' +
+      '<row r="3"><c r="B3"><v>46000</v></c><c r="C3" t="str"><f>M(B3)</f><v>NOV</v></c><c r="D3" t="inlineStr"><is><t>X</t></is></c><c r="F3"><v>1</v></c></row>' +
+      '<row r="4"><c r="C4" t="str"><f t="shared" ref="C4:C5" si="0">M(B4)</f><v></v></c></row>' +
+      '<row r="5"><c r="C5" t="str"><f t="shared" si="0"/><v></v></c></row>' +
+      "</sheetData></worksheet>";
+    const tableXml =
+      '<table id="1" name="Transactions" displayName="Transactions" ref="B2:F5" totalsRowShown="0">' +
+      '<autoFilter ref="B2:F5"/><tableColumns count="5"><tableColumn id="1" name="Date"/>' +
+      '<tableColumn id="2" name="Month"><calculatedColumnFormula>M(Transactions[[#This Row],[Date]])</calculatedColumnFormula></tableColumn>' +
+      '<tableColumn id="3" name="Category"/><tableColumn id="4" name="Description"/>' +
+      '<tableColumn id="5" name="Amount"/></tableColumns></table>';
+
+    const out = appendTableRows(sheetXml, tableXml, [entry]);
+
+    expect(out.rowNumbers).toEqual([4]);
+    const row = rowXml(out.sheetXml, 4);
+    expect(row).toContain('<f t="shared" ref="C4:C5" si="0">M(B4)</f>');
+    expect(row).toContain("<v>NOV</v>");
+    expect(rowXml(out.sheetXml, 5)).toContain('<f t="shared" si="0"/>');
+  });
+
   it("round trip: ExcelJS reads the new row and the new table ref", async () => {
     const b = await book({ monthFormula: true });
     const out = appendTableRows(b.sheetXml, b.tableXml, [entry]);
