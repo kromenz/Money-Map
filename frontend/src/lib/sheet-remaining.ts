@@ -17,13 +17,18 @@ function textValue(cell: ExcelJS.Cell): string {
   return "";
 }
 
-/** Numero escrito a mao, ou o valor em cache de uma formula. Senao, null. */
+/**
+ * Numero escrito a mao, ou o valor em cache de uma formula. Senao, null.
+ * Um cache a zero da 0: o cell.value do exceljs larga o result quando e
+ * falsy, o cell.result nao (ver numericValue de sheet-locate.ts).
+ */
 function numericValue(cell: ExcelJS.Cell): number | null {
   const v = cell.value;
   if (typeof v === "number") return v;
   if (v && typeof v === "object") {
     const result = (v as { result?: unknown }).result;
     if (typeof result === "number") return result;
+    if (typeof cell.result === "number") return cell.result;
   }
   return null;
 }

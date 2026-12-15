@@ -2,9 +2,19 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { unzipSync, zipSync } from "fflate";
-import { applyExpenses, MultiSheetError } from "./xlsx-package";
-import { SheetTargetError } from "./sheet-locate";
+import ExcelJS from "exceljs";
+import { applyExpenses, MultiSheetError, TypedCellError } from "./xlsx-package";
+import { locateCells, SheetTargetError } from "./sheet-locate";
+import { dropRowCache } from "./__fixtures__/uncached-row";
+import { resolveWorkbookParts } from "./xlsx-parts";
 import { parseBudgetWorkbook } from "../../../backend/src/modules/budget/budget.parser";
+import {
+  buildTransactionsBook,
+  DEFAULT_TX_ROWS,
+  TX_FIRST_DATA_ROW,
+  TX_ROWS,
+} from "./__fixtures__/transactions-book";
+import type { NewExpense } from "@/types/expense";
 
 const bytes = () =>
   new Uint8Array(
@@ -14,17 +24,13 @@ const bytes = () =>
 async function firstExpenseCategory() {
   const parsed = await parseBudgetWorkbook(Buffer.from(bytes()), 2026);
 
-  // Nao chega escolher a primeira categoria de despesas com grupo
-  // ("group !== \"\""): o primeiro grupo de despesas desta folha (Home) tem
-  // subtotal zero em todos os meses, e o Excel omite o valor em cache de uma
-  // formula cujo resultado e zero. Por isso o parser nunca regista
-  // "expenses/Home" em checksums.groups, e locateCells devolve
-  // groupSubtotal: null para essa categoria -- usar essa categoria faria o
-  // teste dos checksums passar mesmo que a actualizacao do subtotal fosse
-  // removida por completo, porque nao havia nenhum subtotal a comparar.
-  // Por isso escolhe-se aqui uma categoria cujo grupo aparece de facto em
-  // checksums.groups, derivado do proprio output do parser em vez de um nome
-  // de grupo fixo no codigo, para nao apodrecer se a fixture mudar.
+  // Escolhe-se uma categoria cujo grupo aparece de facto em checksums.groups:
+  // numa sem subtotal registado, o teste dos checksums passava mesmo que a
+  // actualizacao do subtotal fosse removida por completo, porque nao havia
+  // nenhum subtotal a comparar. A escolha sai do proprio output do parser,
+  // em vez de um nome de grupo fixo no codigo, para nao apodrecer se a
+  // fixture mudar. (Um subtotal a zero, como o do grupo Home, tem <v>0</v> e
+  // conta; so um subtotal sem cache fica de fora.)
   const groupsWithChecksum = new Set(
     Object.keys(parsed.checksums.groups)
       .filter((key) => key.startsWith("expenses/"))
@@ -43,14 +49,29 @@ async function firstExpenseCategory() {
 }
 
 /**
+ * A fixture com o subtotal do grupo Home sem valor em cache (formula nunca
+ * calculada). Um subtotal a zero tem <v>0</v> e conta; so a ausencia do <v>
+ * deixa o grupo sem entrada em checksums.groups.
+ */
+async function homeSubtotalUncached(): Promise<Uint8Array> {
+  const original = bytes();
+  const parsed = await parseBudgetWorkbook(Buffer.from(original), 2026);
+  const home = parsed.categories.find((c) => c.section === "expenses" && c.group === "Home");
+  if (!home) throw new Error("a fixture nao tem o grupo Home");
+  const located = await locateCells(original, { ...home, month: 1 });
+  if (!located.groupSubtotal) throw new Error("o grupo Home nao tem subtotal na fixture");
+  return dropRowCache(original, Number(located.groupSubtotal.slice(1)));
+}
+
+/**
  * O inverso de firstExpenseCategory: uma categoria de despesas cujo grupo NAO
  * tem subtotal em checksums.groups -- ou seja, groupSubtotal e null por
  * design, nao por falta de procura. Serve para testar o outro lado do "if
  * (found.groupSubtotal)" em applyExpenses: que um subtotal ausente e
  * ignorado em silencio, e nao rebenta o pedido inteiro.
  */
-async function firstNullSubtotalExpenseCategory() {
-  const parsed = await parseBudgetWorkbook(Buffer.from(bytes()), 2026);
+async function firstNullSubtotalExpenseCategory(file: Uint8Array) {
+  const parsed = await parseBudgetWorkbook(Buffer.from(file), 2026);
 
   const groupsWithChecksum = new Set(
     Object.keys(parsed.checksums.groups)
@@ -75,7 +96,7 @@ describe("applyExpenses", () => {
     const target = await firstExpenseCategory();
 
     const after = unzipSync(
-      await applyExpenses(bytes(), [{ ...target, month: 3, amount: 12.5 }])
+      await applyExpenses(bytes(), [{ ...target, month: 3, date: "2026-03-01", amount: 12.5 }])
     );
 
     const untouched = Object.keys(before).filter(
@@ -99,7 +120,7 @@ describe("applyExpenses", () => {
     const target = await firstExpenseCategory();
 
     const after = unzipSync(
-      await applyExpenses(bytes(), [{ ...target, month: 3, amount: 12.5 }])
+      await applyExpenses(bytes(), [{ ...target, month: 3, date: "2026-03-01", amount: 12.5 }])
     );
 
     expect(Buffer.from(after["xl/charts/chart1.xml"])).toEqual(
@@ -114,7 +135,7 @@ describe("applyExpenses", () => {
   it("remove o calcChain e a sua entrada no Content_Types", async () => {
     const target = await firstExpenseCategory();
     const after = unzipSync(
-      await applyExpenses(bytes(), [{ ...target, month: 3, amount: 12.5 }])
+      await applyExpenses(bytes(), [{ ...target, month: 3, date: "2026-03-01", amount: 12.5 }])
     );
 
     expect(after["xl/calcChain.xml"]).toBeUndefined();
@@ -131,7 +152,7 @@ describe("applyExpenses", () => {
     const before = unzipSync(bytes());
     const target = await firstExpenseCategory();
     const after = unzipSync(
-      await applyExpenses(bytes(), [{ ...target, month: 3, amount: 12.5 }])
+      await applyExpenses(bytes(), [{ ...target, month: 3, date: "2026-03-01", amount: 12.5 }])
     );
 
     const relsBefore = new TextDecoder().decode(before["xl/_rels/workbook.xml.rels"]);
@@ -150,7 +171,7 @@ describe("applyExpenses", () => {
   it("poe fullCalcOnLoad sem perder o calcId", async () => {
     const target = await firstExpenseCategory();
     const after = unzipSync(
-      await applyExpenses(bytes(), [{ ...target, month: 3, amount: 12.5 }])
+      await applyExpenses(bytes(), [{ ...target, month: 3, date: "2026-03-01", amount: 12.5 }])
     );
 
     const workbook = new TextDecoder().decode(after["xl/workbook.xml"]);
@@ -161,7 +182,7 @@ describe("applyExpenses", () => {
   it("o parser real ve o valor novo", async () => {
     const target = await firstExpenseCategory();
     const written = await applyExpenses(bytes(), [
-      { ...target, month: 3, amount: 12.5 },
+      { ...target, month: 3, date: "2026-03-01", amount: 12.5 },
     ]);
 
     const before = await parseBudgetWorkbook(Buffer.from(bytes()), 2026);
@@ -186,7 +207,7 @@ describe("applyExpenses", () => {
     // si estivesse correcta.
     const target = await firstExpenseCategory();
     const written = await applyExpenses(bytes(), [
-      { ...target, month: 3, amount: 12.5 },
+      { ...target, month: 3, date: "2026-03-01", amount: 12.5 },
     ]);
 
     const before = await parseBudgetWorkbook(Buffer.from(bytes()), 2026);
@@ -209,7 +230,7 @@ describe("applyExpenses", () => {
     // devolver 422. Se este falhar, os subtotais nao foram actualizados.
     const target = await firstExpenseCategory();
     const written = await applyExpenses(bytes(), [
-      { ...target, month: 3, amount: 12.5 },
+      { ...target, month: 3, date: "2026-03-01", amount: 12.5 },
     ]);
 
     const parsed = await parseBudgetWorkbook(Buffer.from(written), 2026);
@@ -248,8 +269,8 @@ describe("applyExpenses", () => {
   it("aplica varios gastos de uma so vez", async () => {
     const target = await firstExpenseCategory();
     const written = await applyExpenses(bytes(), [
-      { ...target, month: 3, amount: 10 },
-      { ...target, month: 3, amount: 2.5 },
+      { ...target, month: 3, date: "2026-03-01", amount: 10 },
+      { ...target, month: 3, date: "2026-03-01", amount: 2.5 },
     ]);
 
     const before = await parseBudgetWorkbook(Buffer.from(bytes()), 2026);
@@ -268,22 +289,21 @@ describe("applyExpenses", () => {
   });
 
   it("escreve numa categoria sem subtotal de grupo (Home) sem falhar", async () => {
-    // O grupo Home tem subtotal zero em todos os meses, e o Excel omite o
-    // valor em cache de uma formula cujo resultado e zero -- por isso essa
-    // linha nao tem <v> na folha, o parser nunca a regista em
-    // checksums.groups, e locateCells devolve groupSubtotal: null para
-    // qualquer categoria dentro dele. Isto e comportamento deliberado, nao
-    // um buraco: applyExpenses tem de saltar esse subtotal em silencio (o
-    // "if (found.groupSubtotal)"), e nao rebentar o pedido so porque um
-    // grupo nao tem nada para comparar.
-    const target = await firstNullSubtotalExpenseCategory();
+    // Com o subtotal do grupo Home sem <v> (formula nunca calculada), o
+    // parser nao o regista em checksums.groups e locateCells devolve
+    // groupSubtotal: null para qualquer categoria dentro dele. Isto e
+    // comportamento deliberado, nao um buraco: applyExpenses tem de saltar
+    // esse subtotal em silencio (o "if (found.groupSubtotal)"), e nao
+    // rebentar o pedido so porque um grupo nao tem nada para comparar.
+    const file = await homeSubtotalUncached();
+    const target = await firstNullSubtotalExpenseCategory(file);
     expect(target.group).toBe("Home");
 
-    const written = await applyExpenses(bytes(), [
-      { ...target, month: 3, amount: 12.5 },
+    const written = await applyExpenses(file, [
+      { ...target, month: 3, date: "2026-03-01", amount: 12.5 },
     ]);
 
-    const before = await parseBudgetWorkbook(Buffer.from(bytes()), 2026);
+    const before = await parseBudgetWorkbook(Buffer.from(file), 2026);
     const after = await parseBudgetWorkbook(Buffer.from(written), 2026);
 
     const findCell = (p: typeof before) =>
@@ -323,7 +343,7 @@ describe("applyExpenses", () => {
 
     const target = await firstExpenseCategory();
     await expect(
-      applyExpenses(zipSync(files), [{ ...target, month: 3, amount: 12.5 }])
+      applyExpenses(zipSync(files), [{ ...target, month: 3, date: "2026-03-01", amount: 12.5 }])
     ).rejects.toThrow(MultiSheetError);
   });
 
@@ -335,6 +355,7 @@ describe("applyExpenses", () => {
           group: "Home",
           name: "Nao existe",
           month: 3,
+          date: "2026-03-01",
           amount: 1,
         },
       ])
@@ -386,7 +407,7 @@ describe("applyExpenses, fixture 2025 (celulas de placeholder \"-\")", () => {
     // bater com o subtotal declarado pela propria folha.
     const target = await expenseCategoryWithGroupChecksum();
     const written = await applyExpenses(bytes2025(), [
-      { ...target, month: 1, amount: 5 },
+      { ...target, month: 1, date: "2025-01-01", amount: 5 },
     ]);
 
     const parsed = await parseBudgetWorkbook(Buffer.from(written), 2025);
@@ -425,7 +446,7 @@ describe("applyExpenses, fixture 2025 (celulas de placeholder \"-\")", () => {
   it("o valor novo da categoria e exactamente o delta, nao delta + indice da shared string", async () => {
     const target = await expenseCategoryWithGroupChecksum();
     const written = await applyExpenses(bytes2025(), [
-      { ...target, month: 1, amount: 5 },
+      { ...target, month: 1, date: "2025-01-01", amount: 5 },
     ]);
 
     const before = await parseBudgetWorkbook(Buffer.from(bytes2025()), 2025);
@@ -466,7 +487,7 @@ describe("applyExpenses, o que a ponte escreve", () => {
   it("escreve numa categoria de savings, que so a ponte usa", async () => {
     const target = await categoryIn("savings");
     const after = await applyExpenses(bytes(), [
-      { ...target, month: 9, amount: 500, note: "Trading 212 2026-09-03" },
+      { ...target, month: 9, date: "2026-09-01", amount: 500, note: "Trading 212 2026-09-03" },
     ]);
 
     const parsed = await parseBudgetWorkbook(Buffer.from(after), 2026);
@@ -479,7 +500,7 @@ describe("applyExpenses, o que a ponte escreve", () => {
   it("escreve numa categoria de income, que so a ponte usa", async () => {
     const target = await categoryIn("income");
     const after = await applyExpenses(bytes(), [
-      { ...target, month: 9, amount: 1.31, note: "AAPL_US_EQ 2026-09-15" },
+      { ...target, month: 9, date: "2026-09-01", amount: 1.31, note: "AAPL_US_EQ 2026-09-15" },
     ]);
 
     const parsed = await parseBudgetWorkbook(Buffer.from(after), 2026);
@@ -490,7 +511,7 @@ describe("applyExpenses, o que a ponte escreve", () => {
     const target = await categoryIn("income");
     const after = unzipSync(
       await applyExpenses(bytes(), [
-        { ...target, month: 9, amount: 1.31, note: "AAPL_US_EQ 2026-09-15" },
+        { ...target, month: 9, date: "2026-09-01", amount: 1.31, note: "AAPL_US_EQ 2026-09-15" },
       ])
     );
 
@@ -505,13 +526,13 @@ describe("applyExpenses, o que a ponte escreve", () => {
     const target = await categoryIn("income");
 
     const semNota = await parseBudgetWorkbook(
-      Buffer.from(await applyExpenses(bytes(), [{ ...target, month: 9, amount: 1.31 }])),
+      Buffer.from(await applyExpenses(bytes(), [{ ...target, month: 9, date: "2026-09-01", amount: 1.31 }])),
       2026
     );
     const comNota = await parseBudgetWorkbook(
       Buffer.from(
         await applyExpenses(bytes(), [
-          { ...target, month: 9, amount: 1.31, note: "AAPL_US_EQ 2026-09-15" },
+          { ...target, month: 9, date: "2026-09-01", amount: 1.31, note: "AAPL_US_EQ 2026-09-15" },
         ])
       ),
       2026
@@ -529,11 +550,167 @@ describe("applyExpenses, o que a ponte escreve", () => {
       group: "",
       name: "Trading 212",
       month: 9,
+      date: "2026-09-30",
       amount: 500,
     };
 
     await expect(applyExpenses(bytes(), [missing])).rejects.toMatchObject({
       missing: { section: "savings", group: "", name: "Trading 212" },
     });
+  });
+});
+
+/**
+ * O livro de 2026 em diante: a grelha soma a tabela Transactions com SUMIFS.
+ * Cada gasto passa a ser uma linha da tabela; na grelha so se actualiza a
+ * cache, para o import seguinte ver os totais certos antes de o Excel
+ * recalcular.
+ */
+describe("table mode", () => {
+  const groceriesDec = (amount: number, note?: string): NewExpense => ({
+    section: "expenses",
+    group: "Daily Living",
+    name: "Groceries",
+    month: 12,
+    date: "2026-12-12",
+    amount,
+    note,
+  });
+
+  async function load(file: Uint8Array): Promise<ExcelJS.Workbook> {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(Buffer.from(file) as unknown as ArrayBuffer);
+    return wb;
+  }
+
+  /** O valor em cache de uma celula da grelha; 0 quando a formula nao tem cache. */
+  function cached(wb: ExcelJS.Workbook, ref: string): number {
+    const v = wb.getWorksheet("Personal Budget").getCell(ref).value;
+    if (typeof v === "number") return v;
+    const result = v && typeof v === "object" ? (v as { result?: unknown }).result : undefined;
+    return typeof result === "number" ? result : 0;
+  }
+
+  /** A data de uma celula Date, como YYYY-MM-DD, venha como Date ou como numero de serie. */
+  function isoDate(v: ExcelJS.CellValue): string {
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    if (typeof v === "number") {
+      return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);
+    }
+    throw new Error(`Data inesperada: ${String(v)}`);
+  }
+
+  const newRow = TX_FIRST_DATA_ROW + DEFAULT_TX_ROWS.length;
+  const N = (r: number) => `N${r}`;
+
+  it("acrescenta a linha do gasto a tabela", async () => {
+    const after = await load(await applyExpenses(await buildTransactionsBook(), [groceriesDec(4.4, "Antiga")]));
+    const tx = after.getWorksheet("Transactions");
+
+    expect(isoDate(tx.getCell(`B${newRow}`).value)).toBe("2026-12-12");
+    expect(tx.getCell(`C${newRow}`).value).toBe("DEC");
+    expect(tx.getCell(`D${newRow}`).value).toBe("Groceries");
+    expect(tx.getCell(`E${newRow}`).value).toBe("Antiga");
+    expect(tx.getCell(`F${newRow}`).value).toBe(4.4);
+  });
+
+  it("a cache da celula, do subtotal e do total da seccao sobe o valor", async () => {
+    const file = await buildTransactionsBook();
+    const before = await load(file);
+    const after = await load(await applyExpenses(file, [groceriesDec(4.4, "Antiga")]));
+
+    for (const r of [TX_ROWS.Groceries, TX_ROWS["Total Daily Living"], TX_ROWS.expensesTotal]) {
+      expect(cached(after, N(r)) - cached(before, N(r))).toBeCloseTo(4.4, 6);
+    }
+  });
+
+  it("a formula da celula continua a ser o SUMIFS", async () => {
+    const after = await load(await applyExpenses(await buildTransactionsBook(), [groceriesDec(4.4, "Antiga")]));
+    const formula = after.getWorksheet("Personal Budget").getCell(N(TX_ROWS.Groceries)).formula;
+    expect(formula).toMatch(/^SUMIFS\(Transactions\[Amount\]/);
+  });
+
+  it("tira o calcChain e poe fullCalcOnLoad", async () => {
+    const after = unzipSync(await applyExpenses(await buildTransactionsBook(), [groceriesDec(4.4)]));
+
+    expect(after["xl/calcChain.xml"]).toBeUndefined();
+    expect(new TextDecoder().decode(after["[Content_Types].xml"])).not.toContain("calcChain");
+    expect(new TextDecoder().decode(after["xl/_rels/workbook.xml.rels"])).not.toContain("calcChain");
+    expect(new TextDecoder().decode(after["xl/workbook.xml"])).toMatch(/<calcPr[^>]*fullCalcOnLoad="1"/);
+  });
+
+  it("os outros separadores e as outras partes saem byte a byte iguais", async () => {
+    const file = await buildTransactionsBook();
+    const before = unzipSync(file);
+    const parts = resolveWorkbookParts(before);
+    const after = unzipSync(await applyExpenses(file, [groceriesDec(4.4, "Antiga")]));
+
+    const touched = new Set([
+      parts.grid.path,
+      parts.transactions.sheet.path,
+      parts.transactions.tablePath,
+      "xl/workbook.xml",
+      "xl/calcChain.xml",
+      "[Content_Types].xml",
+      "xl/_rels/workbook.xml.rels",
+    ]);
+    const untouched = Object.keys(before).filter((name) => !touched.has(name));
+
+    // O separador Chart Data esta entre eles.
+    const chart = parts.sheets.find((s) => s.name === "Chart Data");
+    expect(untouched).toContain(chart.path);
+    for (const name of untouched) {
+      expect(Buffer.from(after[name])).toEqual(Buffer.from(before[name]));
+    }
+  });
+
+  it("dois gastos para a mesma celula fazem duas linhas, e a cache sobe a soma", async () => {
+    const file = await buildTransactionsBook();
+    const before = await load(file);
+    const after = await load(
+      await applyExpenses(file, [groceriesDec(4.4, "Antiga"), groceriesDec(1.6, "Pao")])
+    );
+    const tx = after.getWorksheet("Transactions");
+
+    expect(tx.getCell(`F${newRow}`).value).toBe(4.4);
+    expect(tx.getCell(`E${newRow}`).value).toBe("Antiga");
+    expect(tx.getCell(`F${newRow + 1}`).value).toBe(1.6);
+    expect(tx.getCell(`E${newRow + 1}`).value).toBe("Pao");
+
+    for (const r of [TX_ROWS.Groceries, TX_ROWS["Total Daily Living"], TX_ROWS.expensesTotal]) {
+      expect(cached(after, N(r)) - cached(before, N(r))).toBeCloseTo(6, 6);
+    }
+  });
+
+  it("uma celula escrita a mao lanca TypedCellError e nao escreve nada", async () => {
+    const file = await buildTransactionsBook({ typedCells: { M41: 450 } });
+    const err = await applyExpenses(file, [
+      groceriesDec(1),
+      { section: "income", group: "", name: "Other Income", month: 11, date: "2026-11-15", amount: 2 },
+    ]).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(TypedCellError);
+    expect((err as Error).message).toBe(
+      "the 2026 sheet has a typed value in M41 (Other Income, NOV); move it to Transactions"
+    );
+  });
+
+  it("com SUMIFS partilhados, escreve fora da coluna C e a formula fica partilhada", async () => {
+    const file = await buildTransactionsBook({ sharedSumifs: true });
+    const before = await load(file);
+    const after = await load(await applyExpenses(file, [groceriesDec(4.4)]));
+
+    expect(cached(after, N(TX_ROWS.Groceries)) - cached(before, N(TX_ROWS.Groceries))).toBeCloseTo(4.4, 6);
+    expect(after.getWorksheet("Personal Budget").getCell(N(TX_ROWS.Groceries)).formula).toMatch(
+      /^SUMIFS\(Transactions\[/
+    );
+  });
+
+  it("uma categoria que a grelha nao tem continua a dar SheetTargetError", async () => {
+    await expect(
+      applyExpenses(await buildTransactionsBook(), [
+        { section: "expenses", group: "Daily Living", name: "Nao existe", month: 1, date: "2026-01-01", amount: 1 },
+      ])
+    ).rejects.toThrow(SheetTargetError);
   });
 });
