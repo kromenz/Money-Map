@@ -53,6 +53,26 @@ export type ImportResult = {
   };
   allMatch: boolean;
   bridge: BridgeReconcile;
+  /** Linhas da tabela Transactions que nenhuma celula da grelha conta. */
+  notCounted: NotCountedRow[];
+  /** Celulas SUMIFS cujas linhas nao somam ao valor em cache. */
+  parcelMismatches: ParcelMismatch[];
+};
+
+/** O mesmo tipo do backend (budget.parser.ts). */
+export type NotCountedRow = {
+  row: number;
+  /** O texto do Month tal como esta na tabela ("" se vazio). */
+  month: string;
+  category: string;
+  amount: number;
+};
+
+export type ParcelMismatch = {
+  /** Endereco na grelha, ex.: "C61". */
+  cell: string;
+  name: string;
+  month: number;
 };
 
 export type YearWithData = {

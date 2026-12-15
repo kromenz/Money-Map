@@ -12,7 +12,69 @@ type Row =
       /** Cache do anual em desacordo com os meses, como acontece no ficheiro real. */
       staleAnnual?: number | null;
     }
+  | {
+      /** Categoria cujos doze meses sao SUMIFS sobre a tabela Transactions. */
+      kind: "tableCategory";
+      label: string;
+      /** A cache de cada mes, 12 posicoes. */
+      cache: number[];
+      shared: boolean;
+    }
   | { kind: "blank" };
+
+/** Uma linha da tabela Transactions do fixture. */
+export type FixtureTxRow = {
+  date?: Date;
+  /** Texto escrito a mao (2026) ou formula com o resultado em cache (2027). */
+  month: string | { formula: string; result: string };
+  category: string;
+  description?: string;
+  /** null deixa a celula vazia: uma linha toda em branco. */
+  amount: number | { formula: string; result: number } | null;
+};
+
+export type FixtureTransactions = {
+  rows: FixtureTxRow[];
+  /**
+   * Cache a forcar na celula de Groceries de um mes (1..12), em desacordo com
+   * as linhas. E o caso de um livro gravado por um programa que nao recalcula.
+   */
+  staleCache?: Record<number, number>;
+  /** Os SUMIFS de Groceries ficam como formula partilhada a partir da coluna C. */
+  sharedSumifs?: boolean;
+};
+
+/** A categoria do fixture que soma a tabela. */
+export const TABLE_CATEGORY = "Groceries";
+
+const MONTH_LABELS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN",
+                      "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+
+function txMonth(row: FixtureTxRow): string {
+  return typeof row.month === "string" ? row.month : row.month.result;
+}
+
+function txAmount(row: FixtureTxRow): number {
+  if (row.amount === null) return 0;
+  return typeof row.amount === "number" ? row.amount : row.amount.result;
+}
+
+/** A soma das linhas de uma categoria por mes, como o SUMIFS a calcula. */
+function sumifsCache(rows: FixtureTxRow[], category: string): number[] {
+  return MONTH_LABELS.map((label) =>
+    rows
+      .filter(
+        (r) =>
+          r.category.toLowerCase() === category.toLowerCase() &&
+          txMonth(r).toUpperCase() === label
+      )
+      .reduce((acc, r) => acc + txAmount(r), 0)
+  );
+}
+
+function colLetter(col: number): string {
+  return String.fromCharCode(64 + col);
+}
 
 function sum(values: (number | { result: number } | null)[]): number {
   return values.reduce<number>((acc, v) => {
@@ -60,10 +122,44 @@ export async function buildFixtureWorkbook(
      * estrutura e o mesmo, portanto o que se le tem de ser igual.
      */
     namedSubtotals?: boolean;
+    /**
+     * O formato de 2026: um segundo separador com a tabela Transactions, e um
+     * grupo "Daily Living" com a categoria Groceries cujos meses sao SUMIFS
+     * sobre ela. O resto da grelha fica com os valores literais de sempre --
+     * sao as celulas sem SUMIFS, que continuam a ler-se pela formula.
+     */
+    transactions?: FixtureTransactions;
   } = {}
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Personal Budget");
+
+  const tx = options.transactions;
+  // A cache da linha de Groceries: a soma das linhas, salvo onde o teste a
+  // quer em desacordo.
+  const groceries = tx ? sumifsCache(tx.rows, TABLE_CATEGORY) : [];
+  if (tx?.staleCache) {
+    for (const [month, value] of Object.entries(tx.staleCache)) {
+      groceries[Number(month) - 1] = value;
+    }
+  }
+  // Os totais da seccao de despesas passam a contar com Groceries, para a
+  // folha continuar coerente consigo mesma.
+  const expensesTotal = [134.78, 20, ...Array(10).fill(0)].map(
+    (v, i) => Math.round((v + (groceries[i] ?? 0)) * 100) / 100
+  );
+  const dailyLiving: Row[] = tx
+    ? [
+        { kind: "groupHeader", label: "Daily Living" },
+        {
+          kind: "tableCategory",
+          label: TABLE_CATEGORY,
+          cache: groceries,
+          shared: tx.sharedSumifs === true,
+        },
+        { kind: "subtotal", months: groceries },
+      ]
+    : [];
 
   const rows: Row[] = [
     { kind: "blank" },
@@ -126,13 +222,13 @@ export async function buildFixtureWorkbook(
     { kind: "category", label: "Other", months: [] },
     { kind: "subtotal", months: [5, 0] },
 
-    { kind: "sectionTotal", months: [134.78, 20] },
+    ...dailyLiving,
+
+    { kind: "sectionTotal", months: tx ? expensesTotal : [134.78, 20] },
   ];
 
   // Linha 1: cabecalho dos meses.
-  const MONTHS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN",
-                  "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
-  MONTHS.forEach((m, i) => {
+  MONTH_LABELS.forEach((m, i) => {
     ws.getCell(1, 3 + i).value = m;
   });
 
@@ -182,8 +278,52 @@ export async function buildFixtureWorkbook(
         ws.getCell(r, 15).value = formulaCell(cached) as ExcelJS.CellValue;
         break;
       }
+      case "tableCategory": {
+        ws.getCell(r, 2).value = row.label;
+        const master = `C${r}`;
+        for (let i = 0; i < 12; i += 1) {
+          const col = 3 + i;
+          const result = row.cache[i];
+          const formula =
+            `SUMIFS(Transactions[Amount],Transactions[Category],$B${r},` +
+            `Transactions[Month],${colLetter(col)}$1)`;
+          let value: unknown;
+          if (!row.shared) value = { formula, result };
+          else if (i === 0) {
+            value = { formula, result, shareType: "shared", ref: `C${r}:N${r}` };
+          } else value = { sharedFormula: master, result };
+          ws.getCell(r, col).value = value as ExcelJS.CellValue;
+        }
+        ws.getCell(r, 15).value = formulaCell(
+          sum(row.cache) || null
+        ) as ExcelJS.CellValue;
+        break;
+      }
     }
     r += 1;
+  }
+
+  if (tx) {
+    const sheet = wb.addWorksheet("Transactions");
+    sheet.addTable({
+      name: "Transactions",
+      ref: "B2",
+      headerRow: true,
+      columns: [
+        { name: "Date" },
+        { name: "Month" },
+        { name: "Category" },
+        { name: "Description" },
+        { name: "Amount" },
+      ],
+      rows: tx.rows.map((t) => [
+        t.date ?? null,
+        t.month,
+        t.category,
+        t.description ?? null,
+        t.amount,
+      ]) as unknown as ExcelJS.CellValue[][],
+    });
   }
 
   const out = await wb.xlsx.writeBuffer();

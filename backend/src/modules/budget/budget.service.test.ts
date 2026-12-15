@@ -1,5 +1,59 @@
 import { describe, it, expect } from "vitest";
-import { bridgeOutcome, externalIdFor, monthDate } from "./budget.service";
+import {
+  bridgeOutcome,
+  externalIdFor,
+  monthDate,
+  parcelsOfCell,
+} from "./budget.service";
+
+describe("parcelsOfCell", () => {
+  const base = {
+    section: "expenses" as const,
+    group: "Daily Living",
+    name: "Groceries",
+    month: 1,
+  };
+
+  it("usa as linhas da tabela quando a celula as tem", () => {
+    const parcels = [
+      { value: 12.5, note: "Pingo Doce" },
+      { value: 30, note: null },
+    ];
+    expect(
+      parcelsOfCell({
+        ...base,
+        sheetValue: 42.5,
+        formula: "SUMIFS(Transactions[Amount],Transactions[Category],$B61,Transactions[Month],C$36)",
+        tableParcels: parcels,
+      })
+    ).toEqual(parcels);
+  });
+
+  it("sem linhas da tabela, desmonta a formula como antes", () => {
+    expect(
+      parcelsOfCell({
+        ...base,
+        sheetValue: 54.27,
+        formula: "42.88+11.39",
+        tableParcels: null,
+      })
+    ).toEqual([
+      { value: 42.88, note: null },
+      { value: 11.39, note: null },
+    ]);
+  });
+
+  it("um SUMIFS cujas linhas nao batem conta como uma parcela do valor da celula", () => {
+    expect(
+      parcelsOfCell({
+        ...base,
+        sheetValue: 999,
+        formula: "SUMIFS(Transactions[Amount],Transactions[Category],$B61,Transactions[Month],C$36)",
+        tableParcels: null,
+      })
+    ).toEqual([{ value: 999, note: null }]);
+  });
+});
 
 describe("monthDate", () => {
   it("data no dia 1 do mes, ao meio-dia UTC", () => {
