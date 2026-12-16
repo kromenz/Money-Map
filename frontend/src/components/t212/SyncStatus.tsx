@@ -1,19 +1,27 @@
 "use client";
 
+import { RefreshCwIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { formatDay } from "@/lib/format";
+import { localIsoDate } from "@/lib/new-year";
 import { t212StageLabel } from "@/lib/t212-labels";
+import { cn } from "@/lib/utils";
 import type { SyncStatus as Status } from "@/types/t212";
 
 function when(iso: string | null): string {
   if (!iso) return "never";
-  return new Date(iso).toLocaleString("en-IE");
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const today = localIsoDate();
+  const day = localIsoDate(date);
+  return day === today ? time : `${formatDay(day, today)}, ${time}`;
 }
 
 /**
- * Por etapa e nao um estado global: posicoes actualizadas com dividendos em
- * falta e um resultado legitimo, e escondê-lo atras de um "erro" unico daria a
- * entender que nada foi sincronizado.
+ * Uma hora so, a da etapa mais atrasada: "Synced 11:21" tem de ser verdade para
+ * tudo o que esta na pagina. A hora de cada etapa fica no title.
  */
-export function SyncStatus({
+export function SyncControl({
   status,
   onSync,
   syncing,
@@ -22,41 +30,68 @@ export function SyncStatus({
   onSync: () => void;
   syncing: boolean;
 }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
-      {status.map((s) => (
-        <span key={s.kind} className="flex items-center gap-1">
-          <span className={s.lastError ? "text-destructive" : ""}>
-            {t212StageLabel(s.kind)}
-          </span>
-          <span className="tabular-nums">{when(s.lastRunAt)}</span>
-          {s.lastError ? (
-            <span className="text-destructive" title={s.lastError}>
-              — failed
-            </span>
-          ) : null}
-          {/* Nao alarmante, mas visivel: uma etapa que saltou itens no Zod nao
-              pode parecer identica a uma que correu limpa -- foi assim que
-              sete posicoes desapareceram em silencio com ok:true no painel. */}
-          {s.lastSkipped > 0 ? (
-            <span
-              className="text-amber-600 dark:text-amber-500"
-              title={`${s.lastSkipped} ${s.lastSkipped === 1 ? "item was" : "items were"} skipped on the last run`}
-            >
-              — {s.lastSkipped} skipped
-            </span>
-          ) : null}
-        </span>
-      ))}
+  const runs = status.map((s) => s.lastRunAt).filter((r): r is string => r !== null);
+  const complete = runs.length > 0 && runs.length === status.length;
+  const failed = status.some((s) => s.lastError);
 
-      <button
+  return (
+    <>
+      <span
+        className="mr-1 flex items-center gap-2 text-sm text-muted-foreground"
+        title={status.map((s) => `${t212StageLabel(s.kind)}: ${when(s.lastRunAt)}`).join("\n")}>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-2 rounded-full",
+            failed ? "bg-destructive" : complete ? "bg-gain" : "bg-muted-foreground"
+          )}
+        />
+        <span className="tabular-nums">
+          {complete ? `Synced ${when(runs.sort()[0])}` : "Not fully synced"}
+        </span>
+      </span>
+      <Button
         type="button"
+        variant="outline"
+        className="h-10 px-3"
         onClick={onSync}
-        disabled={syncing}
-        className="rounded-md border px-3 py-1 text-xs font-medium text-foreground disabled:opacity-50"
-      >
+        disabled={syncing}>
+        <RefreshCwIcon className={cn(syncing && "animate-spin")} />
         {syncing ? "Syncing…" : "Sync now"}
-      </button>
-    </div>
+      </Button>
+    </>
+  );
+}
+
+/**
+ * Por etapa e nao um estado global: posicoes actualizadas com dividendos em
+ * falta e um resultado legitimo, e um "erro" unico dava a entender que nada foi
+ * sincronizado. So aparece quando ha o que dizer.
+ *
+ * Os itens saltados nao sao alarmantes, mas tem de se ver: foi assim que sete
+ * posicoes desapareceram em silencio, com tudo a dizer que correu bem.
+ */
+export function SyncIssues({ status }: { status: Status[] }) {
+  const issues = status.filter((s) => s.lastError || s.lastSkipped > 0);
+  if (issues.length === 0) return null;
+
+  return (
+    <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+      {issues.map((s) => (
+        <li key={s.kind} className="flex flex-wrap gap-x-1.5">
+          <span className="font-medium">{t212StageLabel(s.kind)}</span>
+          {s.lastError && (
+            <span className="text-destructive" title={s.lastError}>
+              failed, last run {when(s.lastRunAt)}
+            </span>
+          )}
+          {s.lastSkipped > 0 && (
+            <span className="text-amber-700 dark:text-amber-500">
+              {s.lastSkipped} {s.lastSkipped === 1 ? "item" : "items"} skipped on the last run
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

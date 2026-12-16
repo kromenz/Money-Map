@@ -12,12 +12,13 @@ import {
   writeYear,
   type WriteResult,
 } from "@/server/budget-file";
-import type { AddExpenseResponse, NewExpense } from "@/types/expense";
+import { isEntryDate } from "@/lib/excel-date";
+import type { AddExpenseInput, AddExpenseResponse } from "@/types/expense";
 
 // Le e escreve no disco, por isso nao pode correr no runtime edge.
 export const runtime = "nodejs";
 
-type Body = NewExpense & { year: number };
+type Body = AddExpenseInput;
 
 function bad(reason: string, status = 400) {
   return NextResponse.json({ status: "error", reason } satisfies AddExpenseResponse, {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
     !Number.isInteger(body.month) ||
     body.month < 1 ||
     body.month > 12 ||
+    !isEntryDate(body.date, body.year, body.month) ||
     typeof body.name !== "string" ||
     body.name === "" ||
     !(amount > 0)
@@ -58,6 +60,9 @@ export async function POST(request: Request) {
       ? body.note.trim().slice(0, 60)
       : undefined;
 
+  // O dia escolhido no painel. Vai igual na escrita directa e na fila.
+  const date = body.date;
+
   const cookie = request.headers.get("cookie") ?? "";
 
   async function respondPending(): Promise<Response> {
@@ -69,6 +74,7 @@ export async function POST(request: Request) {
       name: body.name,
       amount: amount.toFixed(2),
       note,
+      date,
     });
     if (!queued) return bad("could not save the expense as pending", 502);
 
@@ -106,6 +112,7 @@ export async function POST(request: Request) {
           month: body.month,
           amount,
           note,
+          date,
         },
       ]);
     } catch (err) {

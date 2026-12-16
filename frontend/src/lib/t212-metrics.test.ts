@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { chartData, dividendsByMonth, withWeights } from "./t212-metrics";
+import {
+  allocation,
+  chartData,
+  dividendsByMonth,
+  formatQuantity,
+  plRatio,
+  tickerSymbol,
+  withWeights,
+} from "./t212-metrics";
 
 const holding = (ticker: string, currentValue: string) => ({
   ticker,
@@ -65,5 +73,64 @@ describe("dividendsByMonth", () => {
   it("ignora pagamentos de outro ano", () => {
     const out = dividendsByMonth([item("2025-05-02", "1.50")], 2026);
     expect(out.every((m) => m.total === 0)).toBe(true);
+  });
+});
+
+describe("formatQuantity", () => {
+  it("accoes completas nao levam casas, fraccoes levam quatro", () => {
+    expect(formatQuantity("30.00000000")).toBe("30");
+    expect(formatQuantity("2.13274729")).toBe("2.1327");
+    expect(formatQuantity("0.02740000")).toBe("0.0274");
+  });
+
+  it("a quantidade de uma venda vem negativa e mostra-se sem sinal", () => {
+    expect(formatQuantity("-3.00000000")).toBe("3");
+    expect(formatQuantity("-0.06840000")).toBe("0.0684");
+  });
+
+  it("milhares levam separador", () => {
+    expect(formatQuantity("1500.00000000")).toBe("1,500");
+  });
+});
+
+describe("tickerSymbol", () => {
+  it("tira o que a T212 acrescenta ao simbolo", () => {
+    expect(tickerSymbol("AAPL_US_EQ")).toBe("AAPL");
+    expect(tickerSymbol("ASMLa_EQ")).toBe("ASML");
+    expect(tickerSymbol("P911d_EQ")).toBe("P911");
+    expect(tickerSymbol("BRK_B_US_EQ")).toBe("BRK.B");
+  });
+
+  it("o que nao reconhece fica como esta", () => {
+    expect(tickerSymbol("AAPL")).toBe("AAPL");
+  });
+});
+
+describe("plRatio", () => {
+  it("e o ganho sobre o custo", () => {
+    expect(plRatio({ ...holding("A", "12.00"), totalCost: "10.00", unrealizedPl: "-2.00" })).toBeCloseTo(-0.2);
+  });
+
+  it("sem custo nao ha percentagem", () => {
+    expect(plRatio({ ...holding("A", "12.00"), totalCost: "0.00" })).toBeNull();
+  });
+});
+
+describe("allocation", () => {
+  it("mostra os maiores e junta o resto", () => {
+    const out = allocation([holding("A", "10"), holding("B", "60"), holding("C", "25"), holding("D", "5")], 2);
+    expect(out.map((s) => [s.label, s.weight])).toEqual([
+      ["B", 0.6],
+      ["C", 0.25],
+      ["2 others", 0.15],
+    ]);
+  });
+
+  it("sem resto nao inventa um", () => {
+    expect(allocation([holding("A", "10")], 5).map((s) => s.label)).toEqual(["A"]);
+  });
+
+  it("uma carteira sem valor nao tem fatias", () => {
+    expect(allocation([holding("A", "0")], 5)).toEqual([]);
   });
 });

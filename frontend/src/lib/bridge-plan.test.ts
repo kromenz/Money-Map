@@ -42,6 +42,19 @@ describe("groupEditsByYear", () => {
     expect(batch.expenses[0].note).toBe("AAPL_US_EQ 2026-09-15");
   });
 
+  it("a ponte escreve totais do mes, por isso data-os no ultimo dia", () => {
+    const [batch] = groupEditsByYear([edit({ month: 9 })]);
+    expect(batch.expenses[0].date).toBe("2026-09-30");
+  });
+
+  it("o ultimo dia acompanha o mes e o ano bissexto", () => {
+    const [batch] = groupEditsByYear([
+      edit({ year: 2028, month: 2, externalId: "t212:a" }),
+      edit({ year: 2028, month: 12, externalId: "t212:b" }),
+    ]);
+    expect(batch.expenses.map((e) => e.date)).toEqual(["2028-02-29", "2028-12-31"]);
+  });
+
   it("um delta de zero nao produz escrita nenhuma", () => {
     // "+0" na formula sujava-a para sempre sem mudar valor nenhum.
     expect(groupEditsByYear([edit({ delta: "0.00" })])).toEqual([]);

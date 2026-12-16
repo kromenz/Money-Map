@@ -20,7 +20,7 @@ export function CategoryDeltas({ deltas }: { deltas: CategoryDelta[] }) {
   // Um so mes activo no ano faz media == valor em todas as categorias, logo
   // delta == 0 em todas -- sem este filtro a lista mostrava seis linhas de
   // "(-EUR0.00)" com barras de largura zero. O limiar 0.005 e o mesmo que o
-  // KpiCard usa para a mesma decisao (menos de isso e ruido de arredondamento,
+  // LeftOverCard usa para a mesma decisao (menos de isso e ruido de arredondamento,
   // nao noticia); mantidos iguais de proposito.
   const shown = deltas.filter((d) => Math.abs(d.delta) >= 0.005).slice(0, TOP_N);
 
@@ -37,7 +37,7 @@ export function CategoryDeltas({ deltas }: { deltas: CategoryDelta[] }) {
   const widest = Math.max(...shown.map((d) => Math.abs(d.delta)));
 
   return (
-    <ul className="space-y-2">
+    <ul className="space-y-3">
       {shown.map((d, i) => {
         // Racio directo do meio-contentor: sem isto multiplicava por 50 aqui e
         // por 2 no width abaixo, e as duas se cancelavam sem dizer nada.
@@ -45,14 +45,14 @@ export function CategoryDeltas({ deltas }: { deltas: CategoryDelta[] }) {
         const over = d.delta > 0;
         // Com os valores tapados o desvio passa a relativo: "(+18%)" em vez de
         // um segundo tapume ao lado do primeiro, que nao dizia nada. E a mesma
-        // conta e o mesmo arredondamento do "vs average" dos KpiCard por cima,
+        // conta e o mesmo arredondamento do "vs average" do LeftOverCard por cima,
         // para as duas leituras nao divergirem. O sinal ja vem escrito a parte.
         // Media zero nao tem variacao percentual -- ai fica a mascara.
         const rel = deltaVsAverage(d.amount, d.average);
         return (
           // Indice na chave: os nomes vem do ficheiro importado e podem
           // repetir-se entre grupos.
-          <li key={`${d.name}-${i}`} className="grid grid-cols-[1fr_auto] gap-x-3 text-xs">
+          <li key={`${d.name}-${i}`} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
             <span className="truncate" title={`${d.group} · ${d.name}`}>
               {d.name}
             </span>

@@ -3,9 +3,12 @@ import { prisma } from "../../db/prisma";
 import {
   parseBudgetWorkbook,
   signedAmount,
+  type NotCountedRow,
+  type ParcelMismatch,
+  type ParsedCell,
   type ParsedWorkbook,
 } from "./budget.parser";
-import { cellParcels } from "./budget.parcels";
+import { cellParcels, type Parcel } from "./budget.parcels";
 import { planArchive } from "./budget.archive";
 import { compareScope } from "./budget.verify";
 import type { MonthComparison, StructureReport } from "./budget.verify";
@@ -42,7 +45,21 @@ export type ImportResult = {
   structure: StructureReport;
   allMatch: boolean;
   bridge: BridgeReconcile;
+  /** Linhas da tabela Transactions que nenhuma celula da grelha conta. */
+  notCounted: NotCountedRow[];
+  /** Celulas SUMIFS cujas linhas nao somam a cache: ficam sem lista de compras. */
+  parcelMismatches: ParcelMismatch[];
 };
+
+/**
+ * As parcelas de uma celula: as linhas da tabela quando as ha, senao a
+ * formula, como antes. As linhas so chegam aqui se ja somam ao valor em
+ * cache (o parser garante-o), portanto a cache continua a ser a unica fonte
+ * dos montantes e da verificacao.
+ */
+export function parcelsOfCell(cell: ParsedCell): Parcel[] {
+  return cell.tableParcels ?? cellParcels(cell.formula, cell.sheetValue);
+}
 
 /**
  * O Prisma so reverte a transacao se o callback lancar, e lancar descarta o
@@ -274,10 +291,11 @@ async function writeAndVerify(
     const categoryId = categoryIds.get(categoryKey(cell));
     if (!categoryId) return [];
 
-    // cellParcels e nao parseParcels: uma celula que nao se consegue desmontar
-    // conta como uma parcela do seu proprio valor. A soma bate sempre com o
-    // que a grelha mostra, e nenhuma categoria com valor desaparece da lista.
-    const parcels = cellParcels(cell.formula, cell.sheetValue);
+    // No modo tabela, as linhas da tabela. Senao cellParcels e nao
+    // parseParcels: uma celula que nao se consegue desmontar conta como uma
+    // parcela do seu proprio valor. A soma bate sempre com o que a grelha
+    // mostra, e nenhuma categoria com valor desaparece da lista.
+    const parcels = parcelsOfCell(cell);
 
     return parcels.map((parcel, i) => ({
       userId,
@@ -373,6 +391,8 @@ async function writeAndVerify(
     // Preenchido a seguir a transacao, pelo importBudgetWorkbook. Um import que
     // reverta nunca mexeu no corte, portanto fica mesmo em zeros.
     bridge: { created: 0, deleted: 0 },
+    notCounted: parsed.notCounted,
+    parcelMismatches: parsed.parcelMismatches,
   };
 }
 

@@ -32,7 +32,36 @@ export type CellTargets = {
   groupSubtotal: string | null;
   /** Linha `Monthly Totals` da seccao, ou null se a folha nao a tiver. */
   sectionTotal: string | null;
+  /**
+   * A formula da celula, sem o "=", ou null se a celula e um valor a seco.
+   * Numa formula partilhada (`<f t="shared" si=..>` sem texto) vem a da
+   * celula-mestre, ja deslocada para esta celula -- como o parser a le.
+   */
+  formula: string | null;
+  /**
+   * A celula soma a tabela Transactions: a formula comeca por
+   * `SUMIFS(Transactions[`, sem olhar a maiusculas. So conta num livro com a
+   * tabela: num livro antigo e sempre false, e nao se usa.
+   */
+  sumsTable: boolean;
+  /**
+   * O texto do cabecalho da coluna do mes, tal como esta na grelha ("SEPT",
+   * nao "SEP"). E o que o SUMIFS compara com a coluna Month da tabela.
+   */
+  monthLabel: string;
 };
+
+const SUMS_TABLE = /^SUMIFS\(Transactions\[/i;
+
+/** A formula da celula, sem "=", resolvendo a partilhada pela celula-mestre. */
+function formulaOf(cell: ExcelJS.Cell): string | null {
+  // O getter `formula` do ExcelJS ja segue o `sharedFormula` ate a celula-mestre
+  // e desloca as referencias. Num valor que nao e formula devolve undefined.
+  const f = (cell as unknown as { formula?: unknown }).formula;
+  if (typeof f !== "string") return null;
+  const trimmed = f.trim().replace(/^=/, "");
+  return trimmed === "" ? null : trimmed;
+}
 
 // As mesmas colunas de budget.parser.ts. B = rotulo, C..N = meses.
 const LABEL_COL = 2;
@@ -71,11 +100,14 @@ function textValue(cell: ExcelJS.Cell): string {
  * As celulas com dados sao quase todas formulas (=42.88+11.39). O exceljs
  * devolve {formula, result} nesses casos, e o numero cru nos outros.
  *
- * Identico a numericValue de budget.parser.ts -- sem fallback a cell.result,
- * de proposito. Uma formula com resultado zero nao guarda <v> no XML, por
- * isso o exceljs devolve null aqui; e assim que o backend a le tambem, e a
- * verificacao do import so bate se os dois lados classificarem a linha da
- * mesma maneira.
+ * Uma formula com cache a zero (<f>..</f><v>0</v>) tem de dar 0, nao null:
+ * o cell.value do exceljs 4.4 copia o result so quando e truthy (ver
+ * FormulaValue._copyModel), por isso {formula} chega sem result e a linha
+ * passava por cabecalho de grupo. O cell.result le o modelo directo e guarda
+ * o zero. Sem <v> nenhum continua a dar null -- "sem cache = cabecalho".
+ *
+ * Identico a numericValue de budget.parser.ts: a verificacao do import so
+ * bate se os dois lados classificarem a linha da mesma maneira.
  */
 function numericValue(cell: ExcelJS.Cell): number | null {
   const v = cell.value;
@@ -83,6 +115,7 @@ function numericValue(cell: ExcelJS.Cell): number | null {
   if (v && typeof v === "object") {
     const result = (v as { result?: unknown }).result;
     if (typeof result === "number") return result;
+    if (typeof cell.result === "number") return cell.result;
   }
   return null;
 }
@@ -155,7 +188,10 @@ export async function locateCells(
 
     const months = hasMonths(ws, r);
 
-    if (label === "") {
+    // A segunda condicao e a mesma do isNamedSubtotal de budget.parser.ts: a
+    // folha de 2026 escreve "Total <grupo>" na linha de subtotal, que antes
+    // nao tinha rotulo. So o rotulo exacto do grupo em que se esta.
+    if (label === "" || (group !== "" && label === `Total ${group}`)) {
       // Subtotal de grupo. Exige meses numericos para que uma linha em branco
       // dentro de um grupo nao seja lida como o subtotal desse grupo.
       if (group !== "" && months) {
@@ -186,9 +222,15 @@ export async function locateCells(
     );
   }
 
+  const cell = `${column}${cellRow}`;
+  const formula = formulaOf(ws.getCell(cell));
+
   return {
-    cell: `${column}${cellRow}`,
+    cell,
     groupSubtotal: groupRow === null ? null : `${column}${groupRow}`,
     sectionTotal: sectionRow === null ? null : `${column}${sectionRow}`,
+    formula,
+    sumsTable: formula !== null && SUMS_TABLE.test(formula),
+    monthLabel: textValue(ws.getCell(headerRow, FIRST_MONTH_COL + target.month - 1)),
   };
 }

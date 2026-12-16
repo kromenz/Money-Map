@@ -1,4 +1,4 @@
-import type { AddExpenseResponse, FlushResponse, NewExpense } from "../types/expense";
+import type { AddExpenseInput, AddExpenseResponse, FlushResponse } from "../types/expense";
 
 /**
  * Chama o route handler do proprio Next, nao a API. E por isso que nao usa o
@@ -6,7 +6,7 @@ import type { AddExpenseResponse, FlushResponse, NewExpense } from "../types/exp
  * aqui nao serve. Mesma razao do folder-scan.service.
  */
 export async function addExpense(
-  input: NewExpense & { year: number }
+  input: AddExpenseInput
 ): Promise<AddExpenseResponse> {
   const res = await fetch("/api/expense", {
     method: "POST",

@@ -45,3 +45,55 @@ export function dividendsByMonth(
 
   return totals;
 }
+
+const whole = new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 });
+const fraction = new Intl.NumberFormat("en-IE", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+
+/**
+ * Sem casas nas accoes completas (30), quatro nas fraccoes (2.1327). Sem
+ * sinal: a T212 manda as vendas com quantidade negativa, e quem diz o sentido
+ * e a coluna do lado.
+ */
+export function formatQuantity(quantity: string): string {
+  const n = Math.abs(Number(quantity));
+  return (Number.isInteger(n) ? whole : fraction).format(n);
+}
+
+/**
+ * "AAPL_US_EQ" -> "AAPL", "ASMLa_EQ" -> "ASML". A T212 junta ao simbolo o
+ * mercado: "_US", ou uma letra minuscula nas bolsas europeias.
+ */
+export function tickerSymbol(ticker: string): string {
+  if (!ticker.endsWith("_EQ")) return ticker;
+  const base = ticker.slice(0, -3);
+  const symbol = base.endsWith("_US") ? base.slice(0, -3) : base.replace(/[a-z]$/, "");
+  return symbol.replaceAll("_", ".");
+}
+
+/** O ganho ou perda sobre o que a posicao custou. */
+export function plRatio(h: Holding): number | null {
+  const cost = Number(h.totalCost);
+  return cost === 0 ? null : Number(h.unrealizedPl) / cost;
+}
+
+/** As `top` maiores posicoes e o resto junto, em fraccao do valor total. */
+export function allocation(
+  holdings: Holding[],
+  top: number
+): { label: string; weight: number }[] {
+  const values = holdings
+    .map((h) => ({ label: h.name || tickerSymbol(h.ticker), value: Number(h.currentValue) }))
+    .sort((a, b) => b.value - a.value);
+  const total = values.reduce((acc, v) => acc + v.value, 0);
+  if (total === 0) return [];
+
+  const rest = values.slice(top);
+  const slices = values.slice(0, top).map((v) => ({ label: v.label, weight: v.value / total }));
+  if (rest.length > 0) {
+    slices.push({
+      label: rest.length === 1 ? "1 other" : `${rest.length} others`,
+      weight: rest.reduce((acc, v) => acc + v.value, 0) / total,
+    });
+  }
+  return slices;
+}

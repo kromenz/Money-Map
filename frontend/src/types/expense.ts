@@ -17,7 +17,15 @@ export type NewExpense = SheetTarget & {
    * como sempre esteve.
    */
   note?: string;
+  /**
+   * O dia do gasto, YYYY-MM-DD. Vai para a coluna Date da tabela
+   * Transactions; num livro sem tabela nao se usa.
+   */
+  date: string;
 };
+
+/** O que o ecra manda ao /api/expense. A data tem de cair em `year` e `month`. */
+export type AddExpenseInput = NewExpense & { year: number };
 
 export type AddExpenseResponse =
   | { status: "written"; year: number }
@@ -26,8 +34,15 @@ export type AddExpenseResponse =
 
 export type FlushResponse = {
   applied: number;
+  /** Inclui as rejeitadas: continuam na fila ate serem descartadas. */
   stillPending: number;
   failures: { year: number; reason: string }[];
+  /**
+   * Entradas que a folha do seu ano nao tem onde por -- tipicamente uma
+   * categoria renomeada ou apagada depois de o gasto ter entrado na fila.
+   * Vem com os dados todos para o ecra as mostrar sem outro pedido.
+   */
+  rejected: RejectedPending[];
 };
 
 export type PendingExpense = {
@@ -41,4 +56,8 @@ export type PendingExpense = {
   amount: string;
   /** A etiqueta escrita quando o gasto foi registado, se levou alguma. */
   note: string | null;
+  /** YYYY-MM-DD; null nas entradas de antes de a fila guardar o dia. */
+  date: string | null;
 };
+
+export type RejectedPending = PendingExpense & { reason: string };
