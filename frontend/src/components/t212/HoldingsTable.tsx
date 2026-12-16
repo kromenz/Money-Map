@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   HIDDEN,
   formatEur,
@@ -24,6 +23,7 @@ import type { Holding } from "@/types/t212";
 import { AllocationBar } from "./AllocationBar";
 import { InstrumentLogo } from "./InstrumentLogo";
 import { Panel } from "./Panel";
+import { ShowAllDialog } from "./ShowAllDialog";
 import { toneOf } from "./tone";
 
 const COLLAPSED = 12;
@@ -136,7 +136,6 @@ const COLUMNS: Column[] = [
  */
 export function HoldingsTable({ holdings }: { holdings: Holding[] }) {
   const hidden = useHiddenValues();
-  const [expanded, setExpanded] = useState(false);
   const [sort, setSort] = useState<{ key: string; desc: boolean }>({
     key: "currentValue",
     desc: true,
@@ -165,7 +164,69 @@ export function HoldingsTable({ holdings }: { holdings: Holding[] }) {
   }
 
   const maxWeight = Math.max(...rows.map((r) => r.weight ?? 0));
-  const shown = expanded ? rows : rows.slice(0, COLLAPSED);
+
+  // A mesma tabela no cartao e no pop-up, com a mesma ordenacao: quem ordena
+  // por P/L e abre a lista toda continua a ver por P/L.
+  const table = (shown: WeightedHolding[], headClassName?: string) => (
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="border-b text-xs text-muted-foreground">
+          {COLUMNS.map((c, i) => {
+            const active = sort.key === c.key;
+            const Arrow = sort.desc ? ArrowDownIcon : ArrowUpIcon;
+
+            return (
+              <th
+                key={c.key}
+                aria-sort={active ? (sort.desc ? "descending" : "ascending") : undefined}
+                className={cn(
+                  "py-2 pl-4 font-medium whitespace-nowrap first:pl-0 @3xl:pl-6",
+                  i === 0 ? "text-left" : "text-right",
+                  c.from,
+                  headClassName
+                )}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : true }))
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                    active && "text-foreground"
+                  )}>
+                  {c.label}
+                  {active && <Arrow aria-hidden="true" className="size-3" />}
+                </button>
+              </th>
+            );
+          })}
+        </tr>
+      </thead>
+      <tbody>
+        {shown.map((h) => (
+          <tr
+            key={h.ticker}
+            className="border-b transition-colors last:border-0 hover:bg-muted/40">
+            {COLUMNS.map((c, i) => (
+              <td
+                key={c.key}
+                className={cn(
+                  // So espaco a esquerda: a ultima coluna visivel muda com a
+                  // largura, e um espaco a direita desalinhava-a do cartao.
+                  "py-2.5 pl-4 first:pl-0 @3xl:pl-6",
+                  // max-w-0 com w-full: e o que deixa o nome encurtar numa
+                  // celula de tabela em vez de a alargar.
+                  i === 0 ? "w-full max-w-0" : "text-right whitespace-nowrap tabular-nums",
+                  c.from
+                )}>
+                {c.render(h, hidden, maxWeight)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 
   return (
     <Panel
@@ -177,73 +238,19 @@ export function HoldingsTable({ holdings }: { holdings: Holding[] }) {
       }>
       <AllocationBar holdings={holdings} />
 
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-xs text-muted-foreground">
-            {COLUMNS.map((c, i) => {
-              const active = sort.key === c.key;
-              const Arrow = sort.desc ? ArrowDownIcon : ArrowUpIcon;
-
-              return (
-                <th
-                  key={c.key}
-                  aria-sort={active ? (sort.desc ? "descending" : "ascending") : undefined}
-                  className={cn(
-                    "py-2 pl-4 font-medium whitespace-nowrap first:pl-0 @3xl:pl-6",
-                    i === 0 ? "text-left" : "text-right",
-                    c.from
-                  )}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : true }))
-                    }
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                      active && "text-foreground"
-                    )}>
-                    {c.label}
-                    {active && <Arrow aria-hidden="true" className="size-3" />}
-                  </button>
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((h) => (
-            <tr
-              key={h.ticker}
-              className="border-b transition-colors last:border-0 hover:bg-muted/40">
-              {COLUMNS.map((c, i) => (
-                <td
-                  key={c.key}
-                  className={cn(
-                    // So espaco a esquerda: a ultima coluna visivel muda com a
-                    // largura, e um espaco a direita desalinhava-a do cartao.
-                    "py-2.5 pl-4 first:pl-0 @3xl:pl-6",
-                    // max-w-0 com w-full: e o que deixa o nome encurtar numa
-                    // celula de tabela em vez de a alargar.
-                    i === 0 ? "w-full max-w-0" : "text-right whitespace-nowrap tabular-nums",
-                    c.from
-                  )}>
-                  {c.render(h, hidden, maxWeight)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {table(rows.slice(0, COLLAPSED))}
 
       {rows.length > COLLAPSED && (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-10 w-full"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((e) => !e)}>
-          {expanded ? "Show less" : `Show all ${rows.length}`}
-        </Button>
+        <ShowAllDialog
+          title="Holdings"
+          detail={`${rows.length} instruments`}
+          count={rows.length}
+          className="max-w-6xl">
+          {/* O cabecalho fica preso ao topo. A linha e uma sombra porque a da
+              <tr> nao acompanha uma celula presa; o z-10 passa-a por cima dos
+              logos. */}
+          {table(rows, "sticky -top-px z-10 bg-popover shadow-[inset_0_-1px_var(--border)]")}
+        </ShowAllDialog>
       )}
     </Panel>
   );
