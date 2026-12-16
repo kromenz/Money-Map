@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../db/prisma";
+import { pendingDateValue } from "../budget/budget.pending";
 import type { PendingInput } from "./inbox.entry";
 
 export async function alreadyReceived(sourceId: string): Promise<boolean> {
@@ -19,7 +20,12 @@ export function receiverFor(userId: string) {
     try {
       await prisma.$transaction([
         prisma.pendingExpense.create({
-          data: { userId, ...input, amount: new Prisma.Decimal(input.amount) },
+          data: {
+            userId,
+            ...input,
+            amount: new Prisma.Decimal(input.amount),
+            date: pendingDateValue(input.date),
+          },
         }),
         prisma.inboxReceipt.create({ data: { userId, sourceId } }),
       ]);

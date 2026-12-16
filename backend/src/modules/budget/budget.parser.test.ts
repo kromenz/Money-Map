@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { buildFixtureWorkbook } from "./budget.fixture";
+import { buildFixtureWorkbook, type FixtureTxRow } from "./budget.fixture";
 import {
   parseBudgetWorkbook,
   signedAmount,
@@ -183,6 +183,140 @@ describe("subtotais de grupo com nome", () => {
       2026
     );
     expect(parsed.categories.map((c) => c.name)).toContain("Total Fitness");
+  });
+});
+
+describe("a tabela Transactions", () => {
+  // O formato de 2026: as celulas da grelha sao SUMIFS sobre a tabela, e as
+  // compras de cada celula sao as linhas da tabela, nao a formula.
+  const rows: FixtureTxRow[] = [
+    { month: "JAN", category: "Groceries", description: "Pingo Doce", amount: 12.5 },
+    { month: "JAN", category: "Groceries", amount: 30 },
+    {
+      // Month em formula, como no 2027: conta pelo valor em cache.
+      month: { formula: 'CHOOSE(1,"JAN")', result: "JAN" },
+      category: "Groceries",
+      description: "Lidl",
+      amount: 7.25,
+    },
+    {
+      // Amount em formula: conta o resultado.
+      month: "FEV",
+      category: "Groceries",
+      description: "Big shop",
+      amount: { formula: "409+9", result: 418 },
+    },
+    // Categoria mal escrita: nenhuma celula a conta.
+    { month: "JAN", category: "Grocerys", amount: 5 },
+    // Mes que a grelha nao tem.
+    { month: "XYZ", category: "Groceries", amount: 3 },
+    // Linha toda em branco: ignora-se.
+    { month: "", category: "", amount: null },
+  ];
+
+  let parsed: ParsedWorkbook;
+
+  beforeAll(async () => {
+    parsed = await parseBudgetWorkbook(
+      await buildFixtureWorkbook({ transactions: { rows } }),
+      2026
+    );
+  });
+
+  const cellOf = (p: ParsedWorkbook, name: string, month: number) =>
+    p.cells.find((c) => c.name === name && c.month === month);
+
+  it("as parcelas de Groceries/JAN vem das linhas, com as notas", () => {
+    const cell = cellOf(parsed, "Groceries", 1);
+    expect(cell?.sheetValue).toBeCloseTo(49.75, 2);
+    expect(cell?.tableParcels).toEqual([
+      { value: 12.5, note: "Pingo Doce" },
+      { value: 30, note: null },
+      { value: 7.25, note: "Lidl" },
+    ]);
+  });
+
+  it("um Amount em formula conta o resultado", () => {
+    expect(cellOf(parsed, "Groceries", 2)?.tableParcels).toEqual([
+      { value: 418, note: "Big shop" },
+    ]);
+  });
+
+  it("uma categoria que a grelha nao tem vai para notCounted", () => {
+    expect(parsed.notCounted).toContainEqual({
+      row: 7,
+      month: "JAN",
+      category: "Grocerys",
+      amount: 5,
+    });
+  });
+
+  it("um mes que a grelha nao tem vai para notCounted", () => {
+    expect(parsed.notCounted).toContainEqual({
+      row: 8,
+      month: "XYZ",
+      category: "Groceries",
+      amount: 3,
+    });
+  });
+
+  it("a linha em branco nao entra em lado nenhum", () => {
+    expect(parsed.notCounted).toHaveLength(2);
+    expect(parsed.parcelMismatches).toEqual([]);
+  });
+
+  it("uma celula sem SUMIFS continua a ler-se pela formula", () => {
+    const tec = cellOf(parsed, "Tecnology", 1);
+    expect(tec?.tableParcels).toBeNull();
+    expect(tec?.formula).toBe("42.88+11.39+54.97");
+  });
+
+  it("uma celula com a cache diferente das linhas entra em parcelMismatches", async () => {
+    const stale = await parseBudgetWorkbook(
+      await buildFixtureWorkbook({ transactions: { rows, staleCache: { 1: 999 } } }),
+      2026
+    );
+    const cell = cellOf(stale, "Groceries", 1);
+    expect(cell?.sheetValue).toBe(999);
+    expect(cell?.tableParcels).toBeNull();
+    expect(stale.parcelMismatches).toHaveLength(1);
+    expect(stale.parcelMismatches[0]).toMatchObject({ name: "Groceries", month: 1 });
+    expect(stale.parcelMismatches[0].cell).toMatch(/^C\d+$/);
+    // As outras celulas nao sao afectadas.
+    expect(cellOf(stale, "Groceries", 2)?.tableParcels).toHaveLength(1);
+  });
+
+  it("um SUMIFS partilhado na coluna D e reconhecido", async () => {
+    const buffer = await buildFixtureWorkbook({
+      transactions: { rows, sharedSumifs: true },
+    });
+
+    // O fixture tem mesmo uma formula partilhada no D, senao o teste nao
+    // prova nada.
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer as unknown as ArrayBuffer);
+    const ws = wb.worksheets[0];
+    let row = 0;
+    for (let r = 1; r <= ws.rowCount; r += 1) {
+      if (ws.getCell(r, 2).value === "Groceries") row = r;
+    }
+    expect(ws.getCell(row, 4).value).toMatchObject({ sharedFormula: `C${row}` });
+
+    const shared = await parseBudgetWorkbook(buffer, 2026);
+    const feb = cellOf(shared, "Groceries", 2);
+    expect(feb?.formula).toContain("SUMIFS(Transactions[");
+    expect(feb?.formula).toContain("D$1");
+    expect(feb?.tableParcels).toEqual([{ value: 418, note: "Big shop" }]);
+    expect(shared.parcelMismatches).toEqual([]);
+  });
+
+  it("um livro antigo da tableParcels null em tudo, e notCounted vazio", async () => {
+    const old = await parseBudgetWorkbook(await buildFixtureWorkbook(), 2026);
+    expect(old.cells.length).toBeGreaterThan(0);
+    expect(old.cells.every((c) => c.tableParcels === null)).toBe(true);
+    expect(old.notCounted).toEqual([]);
+    expect(old.parcelMismatches).toEqual([]);
   });
 });
 

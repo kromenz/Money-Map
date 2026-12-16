@@ -54,6 +54,8 @@ export type PendingInput = {
   name: string;
   amount: string;
   note?: string;
+  /** O dia que o telemovel escreveu, YYYY-MM-DD: vai para a linha da tabela. */
+  date?: string;
 };
 
 export function toPendingInput(entry: InboxEntry): PendingInput {
@@ -67,5 +69,6 @@ export function toPendingInput(entry: InboxEntry): PendingInput {
     name: entry.name,
     amount: entry.amount,
     note,
+    date: entry.date,
   };
 }

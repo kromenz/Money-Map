@@ -17,7 +17,18 @@ export type NewExpense = SheetTarget & {
    * como sempre esteve.
    */
   note?: string;
+  /**
+   * O dia do gasto, YYYY-MM-DD. Vai para a coluna Date da tabela
+   * Transactions; num livro sem tabela nao se usa.
+   */
+  date: string;
 };
+
+/**
+ * O que o ecra manda ao /api/expense. Sem data: o route calcula-a (hoje, se o
+ * mes e o actual; senao o dia 1), porque o ecra nao tem seletor de dia.
+ */
+export type AddExpenseInput = Omit<NewExpense, "date"> & { year: number };
 
 export type AddExpenseResponse =
   | { status: "written"; year: number }
@@ -48,6 +59,8 @@ export type PendingExpense = {
   amount: string;
   /** A etiqueta escrita quando o gasto foi registado, se levou alguma. */
   note: string | null;
+  /** YYYY-MM-DD; null nas entradas de antes de a fila guardar o dia. */
+  date: string | null;
 };
 
 export type RejectedPending = PendingExpense & { reason: string };
