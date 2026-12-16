@@ -3,8 +3,12 @@ import {
   HIDDEN,
   MONTH_LABELS,
   formatAmount,
+  formatDay,
   formatEur,
+  formatMoney,
   formatPercent,
+  formatSignedEur,
+  formatSignedPercent,
   monthYearLabel,
 } from "./format";
 
@@ -81,5 +85,44 @@ describe("valores escondidos", () => {
 
   it("a percentagem sobrevive -- e para isso que a opcao existe", () => {
     expect(formatPercent(0.199)).toBe("19.9%");
+  });
+});
+
+describe("formatSignedEur", () => {
+  it("marca os ganhos com mais e deixa o zero sem sinal", () => {
+    expect(formatSignedEur(12.5)).toBe("+€12.50");
+    expect(formatSignedEur(-12.5)).toBe("-€12.50");
+    expect(formatSignedEur(0)).toBe("€0.00");
+  });
+
+  it("tapado nao deixa passar nem o sinal", () => {
+    expect(formatSignedEur(12.5, true)).toBe(HIDDEN);
+    expect(formatSignedEur(-12.5, true)).toBe(HIDDEN);
+  });
+});
+
+describe("formatSignedPercent", () => {
+  it("marca os ganhos com mais", () => {
+    expect(formatSignedPercent(0.039)).toBe("+3.9%");
+    expect(formatSignedPercent(-0.255)).toBe("-25.5%");
+    expect(formatSignedPercent(null)).toBe("—");
+  });
+});
+
+describe("formatMoney", () => {
+  it("escreve o simbolo da moeda do instrumento", () => {
+    expect(formatMoney(1364.8, "USD")).toBe("$1,364.80");
+    expect(formatMoney(12.5, "EUR")).toBe("€12.50");
+  });
+
+  it("sem moeda fica so o numero, sem rebentar", () => {
+    expect(formatMoney(12.5, "")).toBe("12.50");
+  });
+});
+
+describe("formatDay", () => {
+  it("so escreve o ano quando nao e o de hoje", () => {
+    expect(formatDay("2026-12-05T18:28:11.000Z", "2026-12-16")).toBe("5 Dec");
+    expect(formatDay("2025-12-15", "2026-12-16")).toBe("15 Dec 2025");
   });
 });

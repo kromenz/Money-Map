@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { ValuesToggle } from "@/components/ValuesToggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchChart, fetchOverview, syncNow } from "@/services/t212.service";
 import { PortfolioSummary } from "@/components/t212/PortfolioSummary";
-import { SyncStatus } from "@/components/t212/SyncStatus";
+import { SyncControl, SyncIssues } from "@/components/t212/SyncStatus";
 import { PortfolioChart } from "@/components/t212/PortfolioChart";
 import { HoldingsTable } from "@/components/t212/HoldingsTable";
 import { DividendsPanel } from "@/components/t212/DividendsPanel";
@@ -31,6 +32,10 @@ type SyncNotice = { tone: "error" | "info"; message: string; detail?: string };
  * servidor; mais depressa era pedir ao espelho o que ele ainda nao tem.
  */
 const LIVE_REFRESH_MS = 60_000;
+
+// Duas colunas no ecra largo, uma por cima da outra no estreito.
+const COLS = "grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]";
+
 export default function InvestmentsPage() {
   // Sem guarda de sessao aqui: a moldura so desenha as paginas com utilizador.
   const queryClient = useQueryClient();
@@ -57,6 +62,17 @@ export default function InvestmentsPage() {
     // O ponto de hoje do grafico e reescrito a cada sincronizacao.
     refetchInterval: LIVE_REFRESH_MS,
   });
+
+  // As ordens e os dividendos so trazem o ticker; o nome e a moeda estao na
+  // posicao em carteira.
+  const held = useMemo(
+    () => new Map((data?.holdings ?? []).map((h) => [h.ticker, h])),
+    [data?.holdings]
+  );
+  const names = useMemo(
+    () => new Map([...held].filter(([, h]) => h.name).map(([ticker, h]) => [ticker, h.name])),
+    [held]
+  );
 
   const sync = useMutation({
     mutationFn: syncNow,
@@ -132,13 +148,19 @@ export default function InvestmentsPage() {
 
   if (isPending) {
     return (
-      <div className="max-w-6xl space-y-6">
+      <div className="space-y-6">
         <PageHeader title="Investments" />
-        {/* A forma da pagina: resumo, grafico, tabela. */}
-        <div className="space-y-8" aria-hidden="true">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-72 w-full" />
-          <Skeleton className="h-64 w-full" />
+        {/* A forma da pagina: resumo, grafico e dividendos, carteira e caixa. */}
+        <div className="space-y-6" aria-hidden="true">
+          <Skeleton className="h-32 w-full rounded-xl" />
+          <div className={COLS}>
+            <Skeleton className="h-[30rem] w-full rounded-xl" />
+            <Skeleton className="h-[30rem] w-full rounded-xl" />
+          </div>
+          <div className={COLS}>
+            <Skeleton className="h-96 w-full rounded-xl" />
+            <Skeleton className="h-96 w-full rounded-xl" />
+          </div>
         </div>
         <span className="sr-only">Loading…</span>
       </div>
@@ -147,7 +169,7 @@ export default function InvestmentsPage() {
 
   if (isError || !data) {
     return (
-      <div className="max-w-6xl space-y-6">
+      <div className="space-y-6">
         <PageHeader title="Investments" />
         <p className="text-sm text-destructive">Could not load the investments.</p>
       </div>
@@ -155,44 +177,52 @@ export default function InvestmentsPage() {
   }
 
   return (
-    <div className="flex max-w-6xl flex-col gap-8">
-      <PageHeader title="Investments" />
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Investments">
+        {data.configured && (
+          <SyncControl
+            status={data.status}
+            onSync={() => sync.mutate()}
+            syncing={sync.isPending}
+          />
+        )}
+        <ValuesToggle />
+      </PageHeader>
 
       {!data.configured ? (
         <NotConfigured />
       ) : (
         <>
-          <PortfolioSummary snapshot={data.snapshot} />
-
-          <SyncStatus
-            status={data.status}
-            onSync={() => sync.mutate()}
-            syncing={sync.isPending}
-          />
-
-          <PortfolioChart points={chart.data ?? []} />
-
-          <section className="flex flex-col gap-3">
-            <h2 className="text-base font-semibold">Holdings</h2>
-            <HoldingsTable holdings={data.holdings} />
-          </section>
-
-          <DividendsPanel />
-          <OrdersTable />
-          <CashFlowTable />
-
+          {/* No topo, ao pe do botao que os provoca: no fundo da pagina
+              ninguem via a resposta ao "Sync now". */}
+          <SyncIssues status={data.status} />
           {syncNotice ? (
             <p
+              role="status"
               className={
                 syncNotice.tone === "error"
-                  ? "text-xs text-destructive"
-                  : "text-xs text-muted-foreground"
+                  ? "text-sm text-destructive"
+                  : "text-sm text-muted-foreground"
               }
               title={syncNotice.detail}
             >
               {syncNotice.message}
             </p>
           ) : null}
+
+          <PortfolioSummary snapshot={data.snapshot} />
+
+          <div className={COLS}>
+            <PortfolioChart points={chart.data ?? []} />
+            <DividendsPanel names={names} />
+          </div>
+
+          <div className={`${COLS} items-start`}>
+            <HoldingsTable holdings={data.holdings} />
+            <CashFlowTable />
+          </div>
+
+          <OrdersTable holdings={held} />
 
           {data.cutoff ? (
             <p className="text-xs text-muted-foreground">

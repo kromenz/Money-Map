@@ -47,3 +47,35 @@ export function formatPercent(value: number | null): string {
   if (value === null) return "—";
   return `${(value * 100).toFixed(1)}%`;
 }
+
+/** Com "+" nos ganhos: a cor sozinha nao chega para distinguir ganho de perda. */
+export function formatSignedEur(value: number, hidden = false): string {
+  if (hidden) return HIDDEN;
+  return value > 0 ? `+${eur.format(value)}` : eur.format(value);
+}
+
+export function formatSignedPercent(value: number | null): string {
+  return value !== null && value > 0 ? `+${formatPercent(value)}` : formatPercent(value);
+}
+
+/**
+ * Um preco na moeda do instrumento. A T212 pode nao mandar a moeda, e o Intl
+ * rebenta com um codigo que nao tenha tres letras: ai fica so o numero.
+ */
+export function formatMoney(value: number, currency: string): string {
+  if (!/^[A-Za-z]{3}$/.test(currency)) return amount.format(value);
+  return new Intl.NumberFormat("en-IE", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+  }).format(value);
+}
+
+/**
+ * "15 Dec", ou "15 Dec 2025" quando o ano nao e o de `today`. Le so o dia do
+ * texto, sem o passar por uma hora local.
+ */
+export function formatDay(iso: string, today: string): string {
+  const day = `${Number(iso.slice(8, 10))} ${MONTH_NAMES[Number(iso.slice(5, 7)) - 1].slice(0, 3)}`;
+  return iso.slice(0, 4) === today.slice(0, 4) ? day : `${day} ${iso.slice(0, 4)}`;
+}
