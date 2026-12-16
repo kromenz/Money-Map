@@ -34,6 +34,9 @@
      ja ocupam verde, vermelho e azul, e a sobra e o que ainda nao e nenhuma
      delas. */
   --flow-left: oklch(0.80 0.01 290);
+  /* Ganho em texto: 4.5:1 sobre o cartao, o que o --chart-income, feito para
+     barras, nao da. A perda e o --destructive. */
+  --gain: oklch(0.50 0.13 152);
   /* Separacao por luminosidade, nao por matiz: verde claro contra vermelho
      escuro. E o unico canal que a deuteranopia preserva. Validado com o
      validador do metodo: CVD ΔE 26.4, visao normal 33.7. Nao mexer numa cor
@@ -84,6 +87,7 @@
   --popover: oklch(0.205 0.014 290);
   --popover-foreground: oklch(0.975 0.005 290);
   --flow-left: oklch(0.88 0.01 290);
+  --gain: oklch(0.76 0.15 152);
   /* No escuro a logica inverte-se: sobre fundo preto um vermelho escuro
      desaparece, por isso e o verde que desce e o vermelho que sobe.
      CVD ΔE 7.8 -- dentro da banda 6-8, que so e legal com codificacao
@@ -149,6 +153,7 @@
   --color-chart-expenses: var(--chart-expenses);
   --color-chart-savings: var(--chart-savings);
   --color-flow-left: var(--flow-left);
+  --color-gain: var(--gain);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --radius-xl: calc(var(--radius) * 1.4);
