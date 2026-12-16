@@ -46,11 +46,11 @@ export function dividendsByMonth(
   return totals;
 }
 
-const whole = new Intl.NumberFormat("en-IE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = new Intl.NumberFormat("en-IE", { maximumFractionDigits: 0 });
 const fraction = new Intl.NumberFormat("en-IE", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 
 /**
- * Duas casas nas accoes completas (30.00), quatro nas fraccoes (2.1327). Sem
+ * Sem casas nas accoes completas (30), quatro nas fraccoes (2.1327). Sem
  * sinal: a T212 manda as vendas com quantidade negativa, e quem diz o sentido
  * e a coluna do lado.
  */
