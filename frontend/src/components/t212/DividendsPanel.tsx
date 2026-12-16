@@ -17,8 +17,10 @@ import { MONTH_NAMES, formatDay, formatEur, formatSignedEur } from "@/lib/format
 import { localIsoDate } from "@/lib/new-year";
 import { eurTooltipFormatter } from "@/components/chart-tooltip-eur";
 import { useHiddenValues } from "@/context/HiddenValuesContext";
+import type { DividendItem } from "@/types/t212";
 import { InstrumentLogo } from "./InstrumentLogo";
 import { Panel } from "./Panel";
+import { ShowAllDialog } from "./ShowAllDialog";
 
 const COLLAPSED = 5;
 
@@ -32,7 +34,6 @@ export function DividendsPanel({ names }: { names: Map<string, string> }) {
   const today = localIsoDate();
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(thisYear);
-  const [expanded, setExpanded] = useState(false);
   // O <ChartTooltipContent> do shadcn escreve o valor com toLocaleString() cru
   // -- passava ao lado do formatEur e, com os valores tapados, era pelo hover
   // que os montantes voltavam ao ecra.
@@ -55,10 +56,25 @@ export function DividendsPanel({ names }: { names: Map<string, string> }) {
     [data, year]
   );
 
-  function pickYear(next: number) {
-    setYear(next);
-    setExpanded(false);
-  }
+  const row = (d: DividendItem) => {
+    const name = names.get(d.ticker) ?? tickerSymbol(d.ticker);
+
+    return (
+      <li key={d.externalId} className="flex items-center gap-3 text-sm">
+        <InstrumentLogo ticker={d.ticker} name={name} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{name}</p>
+          <p className="truncate text-xs text-muted-foreground tabular-nums">
+            {formatDay(d.paidOn, today)}
+            {!hidden && ` · ${formatQuantity(d.quantity)} shares`}
+          </p>
+        </div>
+        <span className="font-medium tabular-nums text-gain">
+          {formatSignedEur(Number(d.amountInEuro), hidden)}
+        </span>
+      </li>
+    );
+  };
 
   return (
     <Panel
@@ -71,7 +87,7 @@ export function DividendsPanel({ names }: { names: Map<string, string> }) {
             size="icon"
             className="size-10"
             aria-label="Previous year"
-            onClick={() => pickYear(year - 1)}>
+            onClick={() => setYear(year - 1)}>
             <ChevronLeftIcon />
           </Button>
           <span className="text-sm tabular-nums">{year}</span>
@@ -82,7 +98,7 @@ export function DividendsPanel({ names }: { names: Map<string, string> }) {
             className="size-10"
             aria-label="Next year"
             disabled={year >= thisYear}
-            onClick={() => pickYear(year + 1)}>
+            onClick={() => setYear(year + 1)}>
             <ChevronRightIcon />
           </Button>
         </div>
@@ -115,38 +131,16 @@ export function DividendsPanel({ names }: { names: Map<string, string> }) {
       {data && items.length === 0 ? (
         <p className="text-sm text-muted-foreground">No dividends in {year}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {(expanded ? items : items.slice(0, COLLAPSED)).map((d) => {
-            const name = names.get(d.ticker) ?? tickerSymbol(d.ticker);
-
-            return (
-              <li key={d.externalId} className="flex items-center gap-3 text-sm">
-                <InstrumentLogo ticker={d.ticker} name={name} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{name}</p>
-                  <p className="truncate text-xs text-muted-foreground tabular-nums">
-                    {formatDay(d.paidOn, today)}
-                    {!hidden && ` · ${formatQuantity(d.quantity)} shares`}
-                  </p>
-                </div>
-                <span className="font-medium tabular-nums text-gain">
-                  {formatSignedEur(Number(d.amountInEuro), hidden)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <ul className="flex flex-col gap-3">{items.slice(0, COLLAPSED).map(row)}</ul>
       )}
 
       {items.length > COLLAPSED && (
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-auto h-10 w-full"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((e) => !e)}>
-          {expanded ? "Show less" : `Show all ${items.length}`}
-        </Button>
+        <ShowAllDialog
+          title={`Dividends in ${year}`}
+          detail={formatEur(Number(data?.totalInEuro ?? 0), hidden)}
+          count={items.length}>
+          <ul className="flex flex-col gap-3 pt-4">{items.map(row)}</ul>
+        </ShowAllDialog>
       )}
     </Panel>
   );

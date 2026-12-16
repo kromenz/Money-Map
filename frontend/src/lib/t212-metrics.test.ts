@@ -77,19 +77,19 @@ describe("dividendsByMonth", () => {
 });
 
 describe("formatQuantity", () => {
-  it("accoes completas levam duas casas, fraccoes quatro", () => {
-    expect(formatQuantity("30.00000000")).toBe("30.00");
+  it("accoes completas nao levam casas, fraccoes levam quatro", () => {
+    expect(formatQuantity("30.00000000")).toBe("30");
     expect(formatQuantity("2.13274729")).toBe("2.1327");
     expect(formatQuantity("0.02740000")).toBe("0.0274");
   });
 
   it("a quantidade de uma venda vem negativa e mostra-se sem sinal", () => {
-    expect(formatQuantity("-3.00000000")).toBe("3.00");
+    expect(formatQuantity("-3.00000000")).toBe("3");
     expect(formatQuantity("-0.06840000")).toBe("0.0684");
   });
 
   it("milhares levam separador", () => {
-    expect(formatQuantity("1500.00000000")).toBe("1,500.00");
+    expect(formatQuantity("1500.00000000")).toBe("1,500");
   });
 });
 
