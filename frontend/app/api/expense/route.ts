@@ -12,20 +12,13 @@ import {
   writeYear,
   type WriteResult,
 } from "@/server/budget-file";
-import { defaultEntryDate } from "@/lib/excel-date";
+import { isEntryDate } from "@/lib/excel-date";
 import type { AddExpenseInput, AddExpenseResponse } from "@/types/expense";
 
 // Le e escreve no disco, por isso nao pode correr no runtime edge.
 export const runtime = "nodejs";
 
 type Body = AddExpenseInput;
-
-/** Hoje em YYYY-MM-DD, na hora local: e o dia que o utilizador ve no relogio. */
-function localToday(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 function bad(reason: string, status = 400) {
   return NextResponse.json({ status: "error", reason } satisfies AddExpenseResponse, {
@@ -50,6 +43,7 @@ export async function POST(request: Request) {
     !Number.isInteger(body.month) ||
     body.month < 1 ||
     body.month > 12 ||
+    !isEntryDate(body.date, body.year, body.month) ||
     typeof body.name !== "string" ||
     body.name === "" ||
     !(amount > 0)
@@ -66,9 +60,8 @@ export async function POST(request: Request) {
       ? body.note.trim().slice(0, 60)
       : undefined;
 
-  // Sem seletor de dia no ecra: hoje, se o mes em foco e o actual; senao, o
-  // dia 1 desse mes. Vai igual na escrita directa e na fila.
-  const date = defaultEntryDate(body.year, body.month, localToday());
+  // O dia escolhido no painel. Vai igual na escrita directa e na fila.
+  const date = body.date;
 
   const cookie = request.headers.get("cookie") ?? "";
 
