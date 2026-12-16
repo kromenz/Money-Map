@@ -56,7 +56,10 @@ export function investedSeries(events: InvestedEvent[]): InvestedPoint[] {
 
   for (let i = 0; i < ordered.length; i += 1) {
     const e = ordered[i];
-    const quantity = new Prisma.Decimal(e.quantity);
+    // Valor absoluto: a T212 manda as vendas com quantidade negativa, e
+    // subtrair um negativo somava accoes a cada venda. Quem decide o sentido e
+    // o `side`, como no preco.
+    const quantity = new Prisma.Decimal(e.quantity).abs();
     const price = new Prisma.Decimal(e.price);
     const lot = lots.get(e.ticker) ?? { quantity: ZERO, avgCost: ZERO };
 

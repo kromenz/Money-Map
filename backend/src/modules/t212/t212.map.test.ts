@@ -104,6 +104,12 @@ describe("toOrderRows", () => {
     expect(venda.netValue).toBe("30.00");
     expect(compra.fxRate).toBeNull();
   });
+
+  it("sem walletImpact, uma venda com quantidade negativa continua a dar dinheiro a entrar", () => {
+    const [venda] = toOrderRows([{ order: { ...order, side: "SELL" as const }, fill: { id: 2, filledAt: "2026-03-03T14:31:00Z", price: 10, quantity: -3 } }]);
+
+    expect(venda.netValue).toBe("30.00");
+  });
 });
 
 describe("toDividendRows", () => {

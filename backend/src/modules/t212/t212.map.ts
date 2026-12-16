@@ -116,7 +116,8 @@ export function toOrderRows(items: HistoricalOrder[]): OrderRow[] {
     const fill = item.fill;
     if (!fill) continue;
 
-    const gross = fill.price * fill.quantity;
+    // A T212 manda as vendas com quantidade negativa; o sinal sai do lado.
+    const gross = fill.price * Math.abs(fill.quantity);
     const signed = item.order.side === "BUY" ? -gross : gross;
 
     rows.push({
