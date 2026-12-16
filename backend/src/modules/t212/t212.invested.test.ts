@@ -44,6 +44,16 @@ describe("investedSeries", () => {
     expect(serie[2]).toEqual({ date: "2026-03-05", invested: "45.00" });
   });
 
+  it("uma venda com quantidade negativa, como a T212 a manda, tambem reduz", () => {
+    const serie = investedSeries([
+      ev("2026-01-05", "A", "BUY", "4", "15"),
+      ev("2026-03-05", "A", "SELL", "-1", "50"),
+      ev("2026-04-05", "A", "SELL", "-3", "50"),
+    ]);
+
+    expect(serie.map((p) => p.invested)).toEqual(["60.00", "45.00", "0.00"]);
+  });
+
   it("vender tudo poe o investido a zero", () => {
     const serie = investedSeries([
       ev("2026-01-05", "A", "BUY", "2", "10"),
