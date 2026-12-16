@@ -1,10 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarIcon, PencilIcon, PlusIcon, TagIcon } from "lucide-react";
+import { CalendarIcon, ChevronDownIcon, PencilIcon, PlusIcon, TagIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -15,7 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MONTH_NAMES, monthYearLabel } from "@/lib/format";
+import { entryDateFor, isoToLocalDate, monthOfIso } from "@/lib/excel-date";
+import { monthYearLabel } from "@/lib/format";
 import { groupCategories } from "@/lib/category-groups";
 import {
   addLabel,
@@ -24,6 +27,7 @@ import {
   SECTION_LABELS,
   type Section,
 } from "@/lib/entry-sections";
+import { localIsoDate } from "@/lib/new-year";
 import { suggestNotes } from "@/lib/note-suggestions";
 import { addExpense } from "@/services/expense.service";
 import { fetchNotes } from "@/services/notes.service";
@@ -66,7 +70,11 @@ export function AddEntryBar({
   // formula da celula como N("..."), e e o que a lista do mes mostra depois --
   // sem ele a parcela fica anonima.
   const [note, setNote] = useState("");
-  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  // O dia ESCOLHIDO (YYYY-MM-DD), que nao e a mesma coisa que o dia em vigor la
+  // em baixo. Nulo ate se mexer no calendario.
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
+  const [dateOpen, setDateOpen] = useState(false);
+  const calendarRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A lista so abre depois de se mexer no campo: aberta ao carregar a pagina
@@ -79,7 +87,8 @@ export function AddEntryBar({
   const amountId = useId();
   const noteId = useId();
   const categoryLabelId = useId();
-  const monthLabelId = useId();
+  const dateLabelId = useId();
+  const dateValueId = useId();
 
   const queryClient = useQueryClient();
   // A lista inteira de uma vez e nao um pedido por letra: sao no maximo
@@ -116,7 +125,13 @@ export function AddEntryBar({
   // de mais para ler e desperdica a largura toda a repetir a mesma palavra. Com
   // o grupo em cabecalho, cada linha fica so com o nome.
   const grouped = groupCategories(categories);
-  const monthItems = MONTH_NAMES.map((label, i) => ({ value: i + 1, label }));
+
+  // As categorias sao as da folha do ano em vista, por isso a data tambem tem
+  // de ser desse ano: trocar de ano larga a data escolhida no outro. O mes sai
+  // sempre da data, e assim os dois nunca discordam.
+  const date = entryDateFor(chosenDate, year, localIsoDate());
+  const month = monthOfIso(date);
+  const day = isoToLocalDate(date);
 
   const suggestions = suggestNotes(knownNotes ?? [], note);
   const showSuggestions = notesOpen && suggestions.length > 0;
@@ -191,6 +206,7 @@ export function AddEntryBar({
         name: category.name,
         amount: value,
         note: note.trim() === "" ? undefined : note.trim(),
+        date,
       });
 
       if (result.status === "written") {
@@ -397,35 +413,52 @@ export function AddEntryBar({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span id={monthLabelId} className={FIELD_LABEL}>
-          Month
+        <span id={dateLabelId} className={FIELD_LABEL}>
+          Date
         </span>
-      <Select
-        items={monthItems}
-        value={month}
-        onValueChange={(v) => {
-          if (v !== null) setMonth(v);
-        }}>
-        <SelectTrigger
-          aria-labelledby={monthLabelId}
-          className="w-full px-3 data-[size=default]:h-11">
-          <CalendarIcon className="text-muted-foreground" />
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {monthItems.map((m) => (
-            <SelectItem key={m.value} value={m.value} className="py-1.5">
-              {m.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        <Popover open={dateOpen} onOpenChange={setDateOpen}>
+          {/* As classes do SelectTrigger, para os campos do painel ficarem
+              iguais. Os dois ids: a etiqueta sozinha escondia o dia escolhido
+              de quem usa um leitor de ecra. */}
+          <PopoverTrigger
+            type="button"
+            aria-labelledby={`${dateLabelId} ${dateValueId}`}
+            className="flex h-11 w-full items-center gap-1.5 rounded-lg border border-input bg-transparent px-3 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 dark:hover:bg-input/50">
+            <CalendarIcon className="size-4 shrink-0 text-muted-foreground" />
+            <span id={dateValueId} className="flex-1 text-left">
+              {day.getDate()} {monthYearLabel(month - 1, year)}
+            </span>
+            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+          </PopoverTrigger>
+          {/* O foco vai para o dia escolhido e nao para a seta do mes
+              anterior. Nao se usa o autoFocus do calendario: esse foca antes de
+              o painel estar no sitio, e a pagina saltava para o topo. */}
+          <PopoverContent
+            ref={calendarRef}
+            initialFocus={() =>
+              calendarRef.current?.querySelector<HTMLElement>("[data-selected=true] button") ?? true
+            }
+            aria-labelledby={dateLabelId}>
+            <Calendar
+              mode="single"
+              // required: carregar no dia ja escolhido fecha, nao o apaga.
+              required
+              selected={day}
+              defaultMonth={day}
+              startMonth={new Date(year, 0, 1)}
+              endMonth={new Date(year, 11, 1)}
+              onSelect={(picked) => {
+                setChosenDate(localIsoDate(picked));
+                setDateOpen(false);
+              }}
+            />
+          </PopoverContent>
+        </Popover>
       </div>
 
-      {/* O botao diz o mes e o ano de destino. O mes do campo e o ano em foco
-          podem nao ser os do titulo da pagina -- o campo comeca no mes do
-          calendario -- e um lancamento no mes errado so se descobria depois,
-          na folha. */}
+      {/* O botao diz o mes e o ano de destino. O mes da data e o ano em foco
+          podem nao ser os do titulo da pagina -- a data comeca em hoje -- e um
+          lancamento no mes errado so se descobria depois, na folha. */}
       <Button type="submit" size="lg" disabled={!ready} className="h-12 w-full px-4 text-[0.95rem]">
         <PlusIcon />
         {busy

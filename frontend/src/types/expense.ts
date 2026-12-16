@@ -24,11 +24,8 @@ export type NewExpense = SheetTarget & {
   date: string;
 };
 
-/**
- * O que o ecra manda ao /api/expense. Sem data: o route calcula-a (hoje, se o
- * mes e o actual; senao o dia 1), porque o ecra nao tem seletor de dia.
- */
-export type AddExpenseInput = Omit<NewExpense, "date"> & { year: number };
+/** O que o ecra manda ao /api/expense. A data tem de cair em `year` e `month`. */
+export type AddExpenseInput = NewExpense & { year: number };
 
 export type AddExpenseResponse =
   | { status: "written"; year: number }

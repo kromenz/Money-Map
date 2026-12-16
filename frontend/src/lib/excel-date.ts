@@ -63,3 +63,35 @@ export function lastDayOfMonth(year: number, month: number): string {
   d.setUTCFullYear(year, month, 0);
   return isoOf(year, month, d.getUTCDate());
 }
+
+/** O mes de uma data YYYY-MM-DD, de 1 a 12. */
+export function monthOfIso(iso: string): number {
+  return Number(iso.slice(5, 7));
+}
+
+/**
+ * YYYY-MM-DD -> a meia-noite local desse dia, que e o que o calendario usa.
+ * Nao se usa new Date(iso): esse le o texto como UTC, e a oeste de Greenwich
+ * dava o dia anterior.
+ */
+export function isoToLocalDate(iso: string): Date {
+  return new Date(Number(iso.slice(0, 4)), monthOfIso(iso) - 1, Number(iso.slice(8, 10)));
+}
+
+/** E um dia que existe, e cai neste ano e neste mes? */
+export function isEntryDate(date: unknown, year: number, month: number): date is string {
+  if (typeof date !== "string" || !ISO_DATE.test(date)) return false;
+  if (date.slice(0, 7) !== isoOf(year, month, 1).slice(0, 7)) return false;
+  const day = Number(date.slice(8, 10));
+  return day >= 1 && date <= lastDayOfMonth(year, month);
+}
+
+/**
+ * A data em vigor no painel de registo: a escolhida, se for do ano em vista.
+ * Senao (nada escolhido, ou trocou-se de ano), hoje, ou o dia 1 do mes actual
+ * se o ano em vista e outro.
+ */
+export function entryDateFor(chosen: string | null, year: number, today: string): string {
+  if (chosen !== null && Number(chosen.slice(0, 4)) === year) return chosen;
+  return defaultEntryDate(year, monthOfIso(today), today);
+}
