@@ -6,6 +6,7 @@ import ExcelJS from "exceljs";
 import { applyExpenses, MultiSheetError, TypedCellError } from "./xlsx-package";
 import { locateCells, SheetTargetError } from "./sheet-locate";
 import { dropRowCache } from "./__fixtures__/uncached-row";
+import { readMonthlyRemaining } from "./sheet-remaining";
 import { resolveWorkbookParts } from "./xlsx-parts";
 import { parseBudgetWorkbook } from "../../../backend/src/modules/budget/budget.parser";
 import {
@@ -704,6 +705,49 @@ describe("table mode", () => {
     expect(after.getWorksheet("Personal Budget").getCell(N(TX_ROWS.Groceries)).formula).toMatch(
       /^SUMIFS\(Transactions\[/
     );
+  });
+
+  it("o Monthly remaining desce logo o gasto, sem esperar pelo Excel", async () => {
+    const file = await buildTransactionsBook();
+    const before = await readMonthlyRemaining(file);
+    const after = await readMonthlyRemaining(await applyExpenses(file, [groceriesDec(4.4)]));
+
+    expect(after[11]).toBeCloseTo(before[11] - 4.4, 6);
+    expect(after.slice(0, 11)).toEqual(before.slice(0, 11));
+  });
+
+  it("um gasto num mes passado arrasta-se para os saldos dos meses seguintes", async () => {
+    const file = await buildTransactionsBook();
+    const before = await readMonthlyRemaining(file);
+    const after = await readMonthlyRemaining(
+      await applyExpenses(file, [{ ...groceriesDec(10), month: 10, date: "2026-10-02" }])
+    );
+
+    expect(after[8]).toBeCloseTo(before[8], 6);
+    for (const m of [9, 10, 11]) expect(after[m]).toBeCloseTo(before[m] - 10, 6);
+  });
+
+  it("um dividendo nao mexe no saldo: a formula da folha tira-o outra vez", async () => {
+    const file = await buildTransactionsBook();
+    const before = await readMonthlyRemaining(file);
+    const after = await readMonthlyRemaining(
+      await applyExpenses(file, [
+        { section: "income", group: "", name: "Dividends", month: 12, date: "2026-12-12", amount: 3 },
+      ])
+    );
+
+    expect(after[11]).toBeCloseTo(before[11], 6);
+  });
+
+  it("a formula do Monthly remaining fica como estava, e os tracos tambem", async () => {
+    const file = await buildTransactionsBook();
+    const cellOf = async (f: Uint8Array, ref: string) =>
+      (await load(f)).getWorksheet("Personal Budget").getCell(ref);
+    const out = await applyExpenses(file, [groceriesDec(4.4)]);
+    const rem = TX_ROWS.remaining;
+
+    expect((await cellOf(out, N(rem))).formula).toBe((await cellOf(file, N(rem))).formula);
+    expect((await cellOf(out, `C${rem}`)).value).toBe("-");
   });
 
   it("uma categoria que a grelha nao tem continua a dar SheetTargetError", async () => {

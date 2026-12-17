@@ -54,3 +54,14 @@ export function addLabel(section: Section): string {
   if (section === "savings") return "Add saving";
   return "Add expense";
 }
+
+/**
+ * Como o aviso chama ao que acabou de entrar: "Expense added", "Salary added".
+ * Na receita usa-se o nome da categoria, porque "Income" nao distingue um
+ * salario de um dividendo.
+ */
+export function entryTitle(section: Section, name: string): string {
+  if (section === "income") return name;
+  if (section === "savings") return "Saving";
+  return "Expense";
+}

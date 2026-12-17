@@ -1,5 +1,6 @@
 import { unzipSync, zipSync } from "fflate";
 import { locateCells } from "./sheet-locate";
+import { remainingEdits } from "./sheet-remaining";
 import { applyEdits, type Edit } from "./sheet-write";
 import { appendTableRows, type TableRowInput } from "./table-write";
 import { tableModeParts, typedValueReason } from "./pending-check";
@@ -116,6 +117,19 @@ function finish(files: Record<string, Uint8Array>): Uint8Array {
 }
 
 /**
+ * Refaz a cache da linha "Monthly remaining" com os totais ja actualizados, que
+ * e de onde o dashboard le o "Left to spend". Comum aos dois modos.
+ */
+async function refreshRemaining(
+  files: Record<string, Uint8Array>,
+  gridPath: string
+): Promise<void> {
+  const edits = await remainingEdits(zipSync(files));
+  if (edits.length === 0) return;
+  files[gridPath] = encode(applyEdits(decode(files[gridPath]), edits));
+}
+
+/**
  * Modo tabela: cada gasto e uma linha nova da tabela Transactions, e na grelha
  * so muda a cache.
  *
@@ -176,6 +190,7 @@ async function applyToTable(
   files[sheetPath] = encode(written.sheetXml);
   files[tablePath] = encode(written.tableXml);
   files[grid.path] = encode(applyEdits(decode(files[grid.path]), edits));
+  await refreshRemaining(files, grid.path);
 
   return finish(files);
 }
@@ -229,6 +244,7 @@ export async function applyExpenses(
   }
 
   files[SHEET] = encode(applyEdits(decode(files[SHEET]), edits));
+  await refreshRemaining(files, SHEET);
 
   return finish(files);
 }
