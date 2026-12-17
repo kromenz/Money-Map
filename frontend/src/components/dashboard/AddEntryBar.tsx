@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarIcon, ChevronDownIcon, PencilIcon, PlusIcon, TagIcon } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -18,17 +19,19 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { entryDateFor, isoToLocalDate, monthOfIso } from "@/lib/excel-date";
-import { monthYearLabel } from "@/lib/format";
+import { formatEur, monthYearLabel } from "@/lib/format";
 import { groupCategories } from "@/lib/category-groups";
 import {
   addLabel,
   defaultSection,
+  entryTitle,
   sectionsPresent,
   SECTION_LABELS,
   type Section,
 } from "@/lib/entry-sections";
 import { localIsoDate } from "@/lib/new-year";
 import { suggestNotes } from "@/lib/note-suggestions";
+import { useHiddenValues } from "@/context/HiddenValuesContext";
 import { addExpense } from "@/services/expense.service";
 import { fetchNotes } from "@/services/notes.service";
 import type { GridRow } from "@/types/budget";
@@ -91,6 +94,7 @@ export function AddEntryBar({
   const dateValueId = useId();
 
   const queryClient = useQueryClient();
+  const hidden = useHiddenValues();
   // A lista inteira de uma vez e nao um pedido por letra: sao no maximo
   // duzentas etiquetas curtas, e filtrar em memoria e instantaneo.
   const { data: knownNotes } = useQuery({
@@ -209,13 +213,26 @@ export function AddEntryBar({
         date,
       });
 
+      const title = entryTitle(category.section, category.name);
+      const details = [
+        // Na receita o nome ja esta no titulo.
+        ...(category.section === "income" ? [] : [category.name]),
+        formatEur(value, hidden),
+        `${day.getDate()} ${monthYearLabel(month - 1, year)}`,
+      ].join(" · ");
+
       if (result.status === "written") {
+        toast.success(`${title} added`, { description: details });
         setAmount("");
         setNote("");
         // A etiqueta acabada de escrever passa a poder ser sugerida na proxima.
         queryClient.invalidateQueries({ queryKey: ["budget-notes"] });
         onWritten();
       } else if (result.status === "pending") {
+        // Ainda nao esta na folha: dizer "added" aqui era mentira.
+        toast.info(`${title} waiting to be added`, {
+          description: `${details}. The ${year} sheet can't be written right now.`,
+        });
         setAmount("");
         setNote("");
         onPending(result.count);
@@ -244,18 +261,37 @@ export function AddEntryBar({
         <div
           role="group"
           aria-label="Section"
-          className="flex items-center gap-0.5 rounded-lg bg-muted p-1">
+          className="relative flex items-center rounded-lg bg-muted p-1">
+          {/* O realce e uma peca so que desliza, e nao o fundo de cada botao:
+              e o que deixa ver de onde se veio e para onde se foi. Os botoes
+              tem todos a mesma largura, por isso basta andar uma casa de 100%
+              por seccao -- sem medir nada.
+
+              Sem motion-reduce de proposito: o Windows do utilizador tem as
+              animacoes desligadas e ele pediu esta mesmo assim. */}
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-1 left-1 rounded-lg bg-primary transition-transform duration-300 ease-out"
+            style={{
+              width: `calc((100% - 0.5rem) / ${present.length})`,
+              transform: `translateX(${present.indexOf(section) * 100}%)`,
+            }}
+          />
           {present.map((s) => (
             <Button
               key={s}
               // Sem isto o botao herda o type="submit" do <form> e escolher a
               // seccao submetia o formulario.
               type="button"
-              variant={s === section ? "default" : "ghost"}
+              variant="ghost"
               size="sm"
               aria-pressed={s === section}
               onClick={() => pickSection(s)}
-              className="h-10 flex-1">
+              className={`relative h-10 flex-1 basis-0 duration-300 ${
+                s === section
+                  ? "text-primary-foreground hover:bg-transparent hover:text-primary-foreground dark:hover:bg-transparent"
+                  : ""
+              }`}>
               {SECTION_LABELS[s]}
             </Button>
           ))}
