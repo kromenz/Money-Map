@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sectionsPresent, defaultSection, addLabel } from "./entry-sections";
+import { sectionsPresent, defaultSection, addLabel, entryTitle } from "./entry-sections";
 import type { GridRow } from "@/types/budget";
 
 const row = (section: GridRow["section"], name: string): GridRow => ({
@@ -87,5 +87,17 @@ describe("addLabel", () => {
     expect(addLabel("expenses")).toBe("Add expense");
     expect(addLabel("income")).toBe("Add income");
     expect(addLabel("savings")).toBe("Add saving");
+  });
+});
+
+describe("entryTitle", () => {
+  it("uma despesa e uma poupanca dizem o que sao", () => {
+    expect(entryTitle("expenses", "Groceries")).toBe("Expense");
+    expect(entryTitle("savings", "Emergency Fund")).toBe("Saving");
+  });
+
+  it("uma receita diz qual foi: salario, outro, dividendo", () => {
+    expect(entryTitle("income", "Salary")).toBe("Salary");
+    expect(entryTitle("income", "Other Income")).toBe("Other Income");
   });
 });
