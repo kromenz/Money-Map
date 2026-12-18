@@ -15,8 +15,14 @@ export function withWeights(holdings: Holding[]): WeightedHolding[] {
 export type ChartDatum = {
   date: string;
   invested: number | null;
+  deposited: number | null;
   marketValue: number | null;
+  totalValue: number | null;
 };
+
+// == null e nao === null: um backend que ainda nao foi reiniciado nao manda os
+// campos novos, e undefined tem de dar o mesmo buraco que null.
+const num = (value: string | null | undefined) => (value == null ? null : Number(value));
 
 /**
  * Null continua null. Trocar por zero fazia a linha cair a pique ate ao eixo
@@ -26,8 +32,10 @@ export type ChartDatum = {
 export function chartData(points: ChartPoint[]): ChartDatum[] {
   return points.map((p) => ({
     date: p.date,
-    invested: p.invested === null ? null : Number(p.invested),
-    marketValue: p.marketValue === null ? null : Number(p.marketValue),
+    invested: num(p.invested),
+    deposited: num(p.deposited),
+    marketValue: num(p.marketValue),
+    totalValue: num(p.totalValue),
   }));
 }
 

@@ -40,7 +40,9 @@ export type Overview = {
 export type ChartPoint = {
   date: string;
   invested: string | null;
+  deposited: string | null;
   marketValue: string | null;
+  totalValue: string | null;
 };
 
 export type DividendItem = {

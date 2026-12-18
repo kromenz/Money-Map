@@ -7,6 +7,7 @@ import {
   type InvestedEvent,
 } from "./t212.invested";
 import { mergeChart, type ChartPoint } from "./t212.chart";
+import { depositedSeries } from "./t212.deposited";
 import { derivedCutoff, crossesToBudget, effectiveCutoff } from "./t212.bridge";
 import { sheetEdits } from "./t212.sheet";
 import { prismaRepo, sheetRepo } from "./t212.repo";
@@ -61,7 +62,7 @@ export async function getOverview(userId: string): Promise<OverviewResponse> {
 }
 
 export async function getChart(userId: string): Promise<{ points: ChartPoint[] }> {
-  const [orders, snapshots] = await Promise.all([
+  const [orders, snapshots, cashFlows] = await Promise.all([
     prisma.brokerOrder.findMany({
       where: { userId },
       orderBy: { filledAt: "asc" },
@@ -76,7 +77,11 @@ export async function getChart(userId: string): Promise<{ points: ChartPoint[] }
     prisma.portfolioSnapshot.findMany({
       where: { userId },
       orderBy: { date: "asc" },
-      select: { date: true, marketValue: true },
+      select: { date: true, marketValue: true, totalValue: true },
+    }),
+    prisma.brokerCashFlow.findMany({
+      where: { userId, type: { in: ["DEPOSIT", "WITHDRAW"] } },
+      select: { dateTime: true, type: true, amount: true },
     }),
   ]);
 
@@ -97,7 +102,15 @@ export async function getChart(userId: string): Promise<{ points: ChartPoint[] }
       snapshots.map((s) => ({
         date: s.date.toISOString().slice(0, 10),
         marketValue: s.marketValue.toFixed(2),
-      }))
+        totalValue: s.totalValue.toFixed(2),
+      })),
+      depositedSeries(
+        cashFlows.map((c) => ({
+          date: c.dateTime.toISOString().slice(0, 10),
+          type: c.type,
+          amount: c.amount.toFixed(2),
+        }))
+      )
     ),
   };
 }
