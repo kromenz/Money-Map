@@ -107,8 +107,12 @@ export async function runSyncNow(
 /**
  * Corre ao arranque e no intervalo configurado. Nao ha cron ao fecho do mercado
  * de proposito: o stack e arrancado e fechado pelo lancador, portanto um cron
- * assumiria um servico permanente que nao existe. Os dias em que a app nao
- * correu ficam sem snapshot, e o grafico mostra a lacuna.
+ * aqui dentro assumiria um servico permanente que nao existe.
+ *
+ * Quem garante uma medicao por dia e a tarefa agendada do Windows
+ * (scripts/daily-sync.ps1), que liga a API de proposito para isso -- e conta
+ * com este tick do arranque para a sincronizacao acontecer. Um dia em que o PC
+ * nao foi ligado continua sem snapshot, e o grafico mostra a lacuna.
  */
 export function startT212Scheduler(): { stop: () => void } {
   const cfg = loadT212Config();
