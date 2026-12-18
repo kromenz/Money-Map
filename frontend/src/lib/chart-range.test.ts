@@ -1,10 +1,18 @@
 import { describe, it, expect } from "vitest";
 import { CHART_RANGES, dateTicks, formatTick, rangeSeries, rangeStart } from "./chart-range";
 
-const p = (date: string, invested: number | null, marketValue: number | null = null) => ({
+const p = (
+  date: string,
+  invested: number | null,
+  marketValue: number | null = null,
+  deposited: number | null = null
+) => ({
   date,
   invested,
+  deposited,
   marketValue,
+  // O total da conta mede-se nos mesmos dias que o valor de mercado.
+  totalValue: marketValue,
 });
 const ms = (iso: string) => Date.parse(iso);
 const TODAY = "2026-12-16";
@@ -78,7 +86,30 @@ describe("rangeSeries", () => {
 
   it("cada ponto leva o instante do seu dia, para o eixo ser uma escala de tempo", () => {
     const out = rangeSeries([p("2026-12-16", 100, 110)], "All", TODAY);
-    expect(out).toEqual([{ date: TODAY, time: ms(TODAY), invested: 100, marketValue: 110 }]);
+    expect(out).toEqual([
+      {
+        date: TODAY,
+        time: ms(TODAY),
+        invested: 100,
+        deposited: null,
+        marketValue: 110,
+        totalValue: 110,
+      },
+    ]);
+  });
+
+  it("o depositado arrasta-se como o investido, e o total da conta nunca", () => {
+    const out = rangeSeries(
+      [p("2026-01-05", 100, 90, 500), p("2026-12-12", 100, null, 800)],
+      "1W",
+      TODAY
+    );
+
+    expect(out.map((r) => [r.date, r.deposited, r.totalValue])).toEqual([
+      ["2026-12-09", 500, null],
+      ["2026-12-12", 800, null],
+      ["2026-12-16", 800, null],
+    ]);
   });
 });
 

@@ -38,14 +38,41 @@ describe("withWeights", () => {
 describe("chartData", () => {
   it("converte para numero e preserva os nulos", () => {
     const out = chartData([
-      { date: "2026-01-05", invested: "100.00", marketValue: "105.00" },
-      { date: "2026-01-06", invested: "100.00", marketValue: null },
+      {
+        date: "2026-01-05",
+        invested: "100.00",
+        deposited: "120.00",
+        marketValue: "105.00",
+        totalValue: "125.00",
+      },
+      {
+        date: "2026-01-06",
+        invested: "100.00",
+        deposited: "120.00",
+        marketValue: null,
+        totalValue: null,
+      },
     ]);
 
-    expect(out[0]).toEqual({ date: "2026-01-05", invested: 100, marketValue: 105 });
+    expect(out[0]).toEqual({
+      date: "2026-01-05",
+      invested: 100,
+      deposited: 120,
+      marketValue: 105,
+      totalValue: 125,
+    });
     // Nulo e nao zero: e o que faz o recharts desenhar a lacuna em vez de uma
     // queda a pique ate ao eixo.
     expect(out[1].marketValue).toBeNull();
+    expect(out[1].totalValue).toBeNull();
+  });
+
+  it("um backend antigo, sem os campos novos, da buracos e nao NaN", () => {
+    const antigo = [{ date: "2026-01-05", invested: "100.00", marketValue: "105.00" }];
+    const out = chartData(antigo as unknown as Parameters<typeof chartData>[0]);
+
+    expect(out[0].deposited).toBeNull();
+    expect(out[0].totalValue).toBeNull();
   });
 });
 
