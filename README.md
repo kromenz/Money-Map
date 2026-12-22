@@ -11,6 +11,10 @@ on my own computer. The one exception is the Ideas page, which, only when I ask,
 sends what I hold, its weights in percent and the amount to invest to Claude
 (Anthropic) through Claude Code, never quantities, values or the account total.
 
+![The month at a glance: what is left to spend, where it went, and the portfolio](docs/screenshots/this-month.jpg)
+
+Every screenshot here was taken in demo mode. The numbers are made up.
+
 ## The idea
 
 **The spreadsheet stays the source of truth.** MoneyMap is a front end for it,
@@ -39,6 +43,8 @@ never typed in by hand.
 - **Compare years** side by side, and start the workbook for a new year from
   the previous one.
 
+![The year: saved so far, month by month, and where the money went](docs/screenshots/year.jpg)
+
 ### Investments
 
 - **Portfolio over time.** Account value against what was deposited, so growth
@@ -55,10 +61,18 @@ never typed in by hand.
   amount you type. That request sends what you hold and its weights, never
   quantities or values. Ideas to study, not advice.
 
+![Investments: portfolio over time, dividends, projection and risk checks](docs/screenshots/investments.jpg)
+
+![Ideas: how the portfolio leans, and a report of long-term buys with sources](docs/screenshots/ideas.jpg)
+
 ### Everywhere
 
 - **Hide the amounts** and leave only the percentages, for when someone is
   looking over your shoulder.
+- **Demo mode.** One button swaps every page to a made-up budget and portfolio,
+  so you can show the app to someone without showing your money. While it is
+  on, no data request leaves the browser and nothing is written to the
+  spreadsheet; a banner says the numbers are not real.
 - **Nothing is lost if Excel has the file open.** The entry waits and is
   written the next time the file is free.
 
