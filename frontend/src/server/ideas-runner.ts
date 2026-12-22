@@ -102,6 +102,15 @@ const claudeArgs = () => [
   "--output-format", "json", "--json-schema", JSON.stringify(IDEAS_JSON_SCHEMA),
 ];
 
+// Com uma chave no ambiente o claude cobrava a API sem avisar; sem ela so pode
+// usar o login do utilizador. No Windows os nomes nao distinguem maiusculas.
+function loginOnlyEnv(): NodeJS.ProcessEnv {
+  const keys = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !keys.includes(name.toUpperCase()))
+  ) as NodeJS.ProcessEnv;
+}
+
 function startError(err: unknown): IdeasRunError {
   const code = (err as NodeJS.ErrnoException).code;
   return new IdeasRunError(code === "ENOENT" ? "not-installed" : "failed", String(err));
@@ -186,7 +195,9 @@ export async function runClaude(
 
     let child: ChildProcess;
     try {
-      child = deps.spawn("claude", claudeArgs(), { cwd: folder, shell: false, windowsHide: true });
+      child = deps.spawn("claude", claudeArgs(), {
+        cwd: folder, env: loginOnlyEnv(), shell: false, windowsHide: true,
+      });
     } catch (err) {
       throw startError(err);
     }

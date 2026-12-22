@@ -103,7 +103,7 @@ function fake() {
   }) as Child;
   let announce: () => void;
   const started = new Promise<void>((resolve) => (announce = resolve));
-  const spawnFake = vi.fn((_cmd: string, _args: string[], _options: { cwd: string }) => {
+  const spawnFake = vi.fn((_cmd: string, _args: string[], _options: { cwd: string; env?: NodeJS.ProcessEnv }) => {
     announce();
     return child;
   });
@@ -158,6 +158,24 @@ describe("runClaude", () => {
     finish(child, good);
     await run;
     expect(existsSync(options.cwd)).toBe(false);
+  });
+
+  it("passa o ambiente do servidor sem as chaves da API", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-segredo");
+    // No Windows os nomes nao distinguem maiusculas: esta grafia tambem chegava.
+    vi.stubEnv("Anthropic_Auth_Token", "segredo");
+    vi.stubEnv("MONEY_MAP_OUTRA", "fica");
+    const { child, spawnFake, run } = await start();
+    const { env } = spawnFake.mock.calls[0][2];
+    const expected = { ...process.env };
+    delete expected.ANTHROPIC_API_KEY;
+    delete expected.Anthropic_Auth_Token;
+    delete expected.ANTHROPIC_AUTH_TOKEN;
+    expect(env).toEqual(expected);
+    expect(env?.MONEY_MAP_OUTRA).toBe("fica");
+    finish(child, good);
+    await run;
+    vi.unstubAllEnvs();
   });
 
   it("devolve o structured_output, mesmo com um caracter partido entre pedacos", async () => {
