@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
+import { Minus, Plus } from "lucide-react";
 import {
   ChartContainer,
   ChartTooltip,
@@ -96,38 +97,78 @@ function NumberField({
     if (!editing) setDraft(String(value));
   }, [value, editing]);
 
+  // Um passo para cima ou para baixo, a partir do valor em vigor e nao do
+  // rascunho. Arredonda ao centimo: 0.1 + 0.2 nao pode aparecer no campo.
+  const nudge = (direction: 1 | -1) => {
+    const next = Math.min(Math.max(Math.round((value + direction * step) * 100) / 100, 0), max);
+    setDraft(String(next));
+    onCommit(next);
+  };
+
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={id} className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </label>
-      <div className="relative">
-        {masked ? (
-          <Input id={id} value={HIDDEN} readOnly className="pr-10 tabular-nums" />
-        ) : (
+      {/* Um so campo com os dois botoes dentro: o menos a esquerda, o mais a
+          direita, e o numero com a unidade ao meio. As setinhas nativas do
+          type="number" ficavam por cima da unidade e eram um alvo de 8px. */}
+      <div className="flex h-9 items-center rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="ml-0.5 shrink-0 text-muted-foreground"
+          aria-label={`Decrease ${label.toLowerCase()}`}
+          disabled={masked || value <= 0}
+          onClick={() => nudge(-1)}>
+          <Minus aria-hidden="true" />
+        </Button>
+        <div className="flex min-w-0 flex-1 items-baseline justify-center gap-1">
           <Input
             id={id}
-            type="number"
+            // Texto e nao number: sem setinhas nativas, e a virgula decimal do
+            // teclado portugues passa.
+            type="text"
             inputMode="decimal"
-            min={0}
-            max={max}
-            step={step}
-            value={draft}
-            className="pr-10 tabular-nums"
-            onFocus={() => setEditing(true)}
+            autoComplete="off"
+            readOnly={masked}
+            value={masked ? HIDDEN : draft}
+            // A largura segue o texto, para a unidade ficar encostada ao
+            // numero e o par ficar centrado.
+            style={{ width: `${Math.max((masked ? HIDDEN : draft).length, 1) + 0.5}ch` }}
+            className="h-7 min-w-0 max-w-full border-0 bg-transparent p-0 text-center font-medium tabular-nums focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+            onFocus={(e) => {
+              setEditing(true);
+              e.target.select();
+            }}
             onBlur={() => setEditing(false)}
             onChange={(e) => {
               setDraft(e.target.value);
-              const parsed = Number(e.target.value);
-              if (e.target.value.trim() !== "" && Number.isFinite(parsed)) onCommit(parsed);
+              const text = e.target.value.trim().replace(",", ".");
+              const parsed = Number(text);
+              if (text !== "" && Number.isFinite(parsed)) onCommit(parsed);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+              e.preventDefault();
+              nudge(e.key === "ArrowUp" ? 1 : -1);
             }}
           />
-        )}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground">
-          {suffix}
-        </span>
+          <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground">
+            {suffix}
+          </span>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="mr-0.5 shrink-0 text-muted-foreground"
+          aria-label={`Increase ${label.toLowerCase()}`}
+          disabled={masked || value >= max}
+          onClick={() => nudge(1)}>
+          <Plus aria-hidden="true" />
+        </Button>
       </div>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
