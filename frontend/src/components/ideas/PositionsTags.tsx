@@ -25,7 +25,15 @@ const ITEMS = [
   ...SECTORS.map((s) => ({ value: s, label: s })),
 ];
 
-function Row({ holding, tag }: { holding: WeightedHolding; tag: HoldingTag | undefined }) {
+function Row({
+  holding,
+  tag,
+  disabled,
+}: {
+  holding: WeightedHolding;
+  tag: HoldingTag | undefined;
+  disabled: boolean;
+}) {
   const queryClient = useQueryClient();
   const name = holding.name || tickerSymbol(holding.ticker);
   const save = useMutation({
@@ -50,7 +58,7 @@ function Row({ holding, tag }: { holding: WeightedHolding; tag: HoldingTag | und
         <Select
           items={ITEMS}
           value={tag?.sector ?? NONE}
-          disabled={save.isPending}
+          disabled={disabled || save.isPending}
           onValueChange={(value) =>
             save.mutate({ sector: value === NONE ? null : (value as Sector) })
           }>
@@ -77,7 +85,7 @@ function Row({ holding, tag }: { holding: WeightedHolding; tag: HoldingTag | und
           role="switch"
           aria-checked={leaving}
           aria-label={`Leaving ${name}`}
-          disabled={save.isPending}
+          disabled={disabled || save.isPending}
           onClick={() => save.mutate({ leaving: !leaving })}
           className="ml-auto flex shrink-0 items-center gap-1.5 rounded-sm text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
           <span className={cn(!leaving && "text-muted-foreground")}>Leaving</span>
@@ -104,7 +112,15 @@ function Row({ holding, tag }: { holding: WeightedHolding; tag: HoldingTag | und
  * O setor de cada posicao e se esta de saida. As maiores ficam no cartao e a
  * lista toda abre a pedido, como na carteira: sao dezenas de linhas.
  */
-export function PositionsTags({ holdings, tags }: { holdings: Holding[]; tags: HoldingTag[] }) {
+export function PositionsTags({
+  holdings,
+  tags,
+  disabled,
+}: {
+  holdings: Holding[];
+  tags: HoldingTag[];
+  disabled: boolean;
+}) {
   const rows = useMemo(
     () => withWeights(holdings).sort((a, b) => Number(b.currentValue) - Number(a.currentValue)),
     [holdings]
@@ -114,7 +130,7 @@ export function PositionsTags({ holdings, tags }: { holdings: Holding[]; tags: H
   const list = (shown: WeightedHolding[]) => (
     <ul>
       {shown.map((h) => (
-        <Row key={h.ticker} holding={h} tag={tagOf.get(h.ticker)} />
+        <Row key={h.ticker} holding={h} tag={tagOf.get(h.ticker)} disabled={disabled} />
       ))}
     </ul>
   );
@@ -127,6 +143,8 @@ export function PositionsTags({ holdings, tags }: { holdings: Holding[]; tags: H
           {rows.length} {rows.length === 1 ? "instrument" : "instruments"}
         </span>
       }>
+      {/* O diagnostico ao lado conta so a carteira que fica; isto e a de hoje. */}
+      <p className="-mt-3 text-xs text-muted-foreground">% of today&apos;s portfolio</p>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">The portfolio is empty.</p>
       ) : (
@@ -135,7 +153,7 @@ export function PositionsTags({ holdings, tags }: { holdings: Holding[]; tags: H
       {rows.length > COLLAPSED && (
         <ShowAllDialog
           title="Positions"
-          detail={`${rows.length} instruments`}
+          detail={`${rows.length} instruments, % of today's portfolio`}
           count={rows.length}
           className="max-w-xl">
           {list(rows)}

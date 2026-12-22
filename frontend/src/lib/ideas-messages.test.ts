@@ -12,7 +12,7 @@ describe("ideaErrorMessage", () => {
     ["timeout", "It took more than ten minutes and was stopped. Try again."],
     [
       "no-positions",
-      "There is no portfolio to diagnose: every position is marked as leaving.",
+      "There is no portfolio to diagnose: there are no positions, or every position is marked as leaving.",
     ],
     ["invalid-output", "The answer could not be read. Try again."],
     ["failed", "The report could not be generated. Try again."],

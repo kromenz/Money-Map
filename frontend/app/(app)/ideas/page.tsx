@@ -13,7 +13,7 @@ import { IdeaCard } from "@/components/ideas/IdeaCard";
 import { PositionsTags } from "@/components/ideas/PositionsTags";
 import { ReportHistory, reportDate } from "@/components/ideas/ReportHistory";
 import { useHiddenValues } from "@/context/HiddenValuesContext";
-import { formatEur } from "@/lib/format";
+import { HIDDEN, formatEur } from "@/lib/format";
 import { ideaErrorMessage } from "@/lib/ideas-messages";
 import { diagnose } from "@/lib/portfolio-diagnosis";
 import {
@@ -159,12 +159,14 @@ export default function IdeasPage() {
           <form onSubmit={submit} className="flex items-center gap-2">
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <Input
-                type="number"
+                // Um campo "number" nao mostra a mascara: passa a texto.
+                type={hidden ? "text" : "number"}
                 inputMode="numeric"
                 min={1}
                 max={1_000_000}
                 step={1}
-                value={amountText}
+                value={hidden ? HIDDEN : amountText}
+                readOnly={hidden}
                 disabled={generate.isPending}
                 onChange={(e) => setAmountText(e.target.value)}
                 aria-label="Amount to invest in euros"
@@ -197,7 +199,13 @@ export default function IdeasPage() {
 
           <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <DiagnosisPanel diagnosis={live} />
-            <PositionsTags holdings={overview.data.holdings} tags={tags.data} />
+            {/* Mudar as marcas a meio deixava o diagnostico guardado diferente do
+                pedido com que as ideias foram escritas. */}
+            <PositionsTags
+              holdings={overview.data.holdings}
+              tags={tags.data}
+              disabled={generate.isPending}
+            />
           </div>
 
           {reports.isError && (

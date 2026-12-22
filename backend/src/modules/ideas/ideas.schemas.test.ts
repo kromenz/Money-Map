@@ -115,6 +115,15 @@ describe("reportBodySchema", () => {
     expect(accepts(report({ ideas: [idea({ facts: [{ ...fact, text: long }] })] }))).toBe(false);
   });
 
+  it("recusa mais de 8 factos ou de 6 riscos numa ideia", () => {
+    const facts = (n: number) => [idea({ facts: Array.from({ length: n }, () => fact) })];
+    expect(accepts(report({ ideas: facts(8) }))).toBe(true);
+    expect(accepts(report({ ideas: facts(9) }))).toBe(false);
+    const risks = (n: number) => [idea({ risks: Array.from({ length: n }, () => "Um risco") })];
+    expect(accepts(report({ ideas: risks(6) }))).toBe(true);
+    expect(accepts(report({ ideas: risks(7) }))).toBe(false);
+  });
+
   it("recusa a soma dos suggestedAmount acima de amount", () => {
     const two = (a: number, b: number) => [
       idea({ suggestedAmount: a }),

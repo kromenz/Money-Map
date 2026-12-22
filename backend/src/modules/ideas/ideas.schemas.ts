@@ -47,9 +47,9 @@ const ideaSchema = z.object({
     .object({ name: text, ticker: text.nullable(), isin: text.nullable() })
     .nullable(),
   why: text,
-  facts: z.array(factSchema),
+  facts: z.array(factSchema).max(8),
   analysts: factSchema.nullable(),
-  risks: z.array(text),
+  risks: z.array(text).max(6),
   suggestedAmount: z.number().nonnegative(),
 });
 

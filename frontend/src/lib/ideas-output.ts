@@ -1,11 +1,15 @@
 // O que o modelo devolve e texto de terceiros, feito a partir de paginas da web.
-// Nada e mostrado nem guardado sem passar por aqui, e o que daqui sai cumpre
-// sempre o que o backend exige (backend/src/modules/ideas/ideas.schemas.ts).
+// Nada e mostrado nem guardado sem passar por aqui. O que daqui sai cumpre os
+// limites do backend (backend/src/modules/ideas/ideas.schemas.ts) no numero de
+// ideias, factos e riscos, no comprimento dos textos, nos URLs e na soma dos
+// valores. O tamanho do corpo do pedido fica limitado por estes tectos na
+// pratica, nao por construcao.
 import { SECTORS, type Idea, type IdeaFact, type IdeaKind, type Sector } from "@/types/ideas";
 import { tickerSymbol } from "./t212-metrics";
 
 const MAX_IDEAS = 5;
 const MAX_TEXT = 2000;
+const MAX_FACTS = 8;
 const MAX_RISKS = 6;
 const KINDS: readonly IdeaKind[] = ["add", "new-etf", "new-sector", "new-stock"];
 
@@ -98,7 +102,7 @@ function idea(v: unknown): Idea | null {
   if (!raw) return null;
   const kind = KINDS.find((k) => k === raw.kind);
   const title = text(raw.title);
-  const facts = list(raw.facts).map(fact).filter((f) => f !== null);
+  const facts = list(raw.facts).map(fact).filter((f) => f !== null).slice(0, MAX_FACTS);
   if (!kind || !title || facts.length === 0) return null;
   return {
     kind,

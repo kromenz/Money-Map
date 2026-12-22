@@ -102,12 +102,15 @@ const claudeArgs = () => [
   "--output-format", "json", "--json-schema", JSON.stringify(IDEAS_JSON_SCHEMA),
 ];
 
-// Com uma chave no ambiente o claude cobrava a API sem avisar; sem ela so pode
-// usar o login do utilizador. No Windows os nomes nao distinguem maiusculas.
+// Com uma chave no ambiente o claude cobrava a API sem avisar, e um URL ou um
+// fornecedor alternativo mandava o pedido para outro lado; sem nada disso so
+// pode usar o login do utilizador. No Windows os nomes nao distinguem
+// maiusculas. O CLAUDE_CONFIG_DIR fica: e onde esta o login.
 function loginOnlyEnv(): NodeJS.ProcessEnv {
-  const keys = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
   return Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !keys.includes(name.toUpperCase()))
+    Object.entries(process.env).filter(
+      ([name]) => !/^(ANTHROPIC_|CLAUDE_CODE_USE_)/i.test(name)
+    )
   ) as NodeJS.ProcessEnv;
 }
 

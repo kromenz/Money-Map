@@ -138,7 +138,10 @@ async function expectFree() {
 }
 
 describe("runClaude", () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 
   it("corre o claude sem shell, com o pedido no stdin e numa pasta temporaria", async () => {
     const { child, spawnFake, run } = await start();
@@ -160,22 +163,23 @@ describe("runClaude", () => {
     expect(existsSync(options.cwd)).toBe(false);
   });
 
-  it("passa o ambiente do servidor sem as chaves da API", async () => {
+  it("passa o ambiente do servidor sem as chaves nem os desvios da API", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "sk-segredo");
     // No Windows os nomes nao distinguem maiusculas: esta grafia tambem chegava.
     vi.stubEnv("Anthropic_Auth_Token", "segredo");
+    vi.stubEnv("ANTHROPIC_BASE_URL", "https://exemplo.pt");
+    vi.stubEnv("CLAUDE_CODE_USE_BEDROCK", "1");
     vi.stubEnv("MONEY_MAP_OUTRA", "fica");
     const { child, spawnFake, run } = await start();
-    const { env } = spawnFake.mock.calls[0][2];
-    const expected = { ...process.env };
-    delete expected.ANTHROPIC_API_KEY;
-    delete expected.Anthropic_Auth_Token;
-    delete expected.ANTHROPIC_AUTH_TOKEN;
-    expect(env).toEqual(expected);
-    expect(env?.MONEY_MAP_OUTRA).toBe("fica");
-    finish(child, good);
-    await run;
-    vi.unstubAllEnvs();
+    try {
+      const env = spawnFake.mock.calls[0][2].env!;
+      // So nomes: uma falha nao pode escrever o ambiente da maquina.
+      expect(Object.keys(env).filter((k) => /^(ANTHROPIC_|CLAUDE_CODE_USE_)/i.test(k))).toEqual([]);
+      expect(env.MONEY_MAP_OUTRA).toBe("fica");
+    } finally {
+      finish(child, good);
+      await run;
+    }
   });
 
   it("devolve o structured_output, mesmo com um caracter partido entre pedacos", async () => {

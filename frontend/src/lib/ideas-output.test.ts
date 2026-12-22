@@ -180,6 +180,21 @@ describe("parseIdeas: limites", () => {
     expect(result.risks).toHaveLength(6);
   });
 
+  it("fica com os primeiros 8 factos validos", () => {
+    const [result] = parse([
+      idea({
+        facts: [
+          fact("file:///c:/x"),
+          ...Array.from({ length: 10 }, (_, n) => fact(`https://a.pt/${n}`)),
+        ],
+      }),
+    ]);
+
+    expect(result.facts.map((f) => f.sourceUrl)).toEqual(
+      Array.from({ length: 8 }, (_, n) => `https://a.pt/${n}`)
+    );
+  });
+
   it("nao deixa caracteres que a base de dados recusa", () => {
     const [result] = parse([
       idea({ title: `a\u0000b\uD800c`, why: `${"a".repeat(1999)}\u{1F600}` }),

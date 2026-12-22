@@ -10,7 +10,10 @@ const MESSAGES = new Map<string, string>([
   ],
   ["busy", "A report is already being generated."],
   ["timeout", "It took more than ten minutes and was stopped. Try again."],
-  ["no-positions", "There is no portfolio to diagnose: every position is marked as leaving."],
+  [
+    "no-positions",
+    "There is no portfolio to diagnose: there are no positions, or every position is marked as leaving.",
+  ],
   ["invalid-output", "The answer could not be read. Try again."],
   ["failed", GENERIC],
   // Os dois vem do estado HTTP (401 e 403), que a rota manda sem codigo.
