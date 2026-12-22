@@ -100,9 +100,26 @@ model Category {
   transactions Transaction[]
   rules        Rule[]
   sheetParcels SheetParcel[]
+  years        CategoryYear[]
 
   @@unique([userId, section, group, name])
   @@index([userId, section, sortOrder])
+}
+
+/// As categorias que a folha de cada ano tem de facto.
+///
+/// As categorias sao do utilizador e nao do ano, e as folhas nao usam os mesmos
+/// nomes ("Salario" em 2025, "Salary" em 2026). Sem isto a grelha de um ano
+/// mostrava as linhas de todos, e a lista de escolha oferecia os dois nomes.
+/// Escrita pela importacao, que a substitui por inteiro para o ano importado.
+model CategoryYear {
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  userId     String
+  year       Int
+
+  @@id([categoryId, year])
+  @@index([userId, year])
 }
 
 model Transaction {

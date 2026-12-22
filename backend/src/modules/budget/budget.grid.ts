@@ -60,14 +60,60 @@ export function toDisplay(
   return toStored(section, amount);
 }
 
+/**
+ * As categorias que pertencem a um ano.
+ *
+ * `members` sao as que a folha desse ano tem (CategoryYear). Junta-se-lhes as
+ * que tem movimentos nesse ano, venham de onde vierem: uma linha com dinheiro
+ * nunca pode desaparecer da grelha, senao os totais deixavam de bater.
+ *
+ * Sem `members` o ano ainda nao foi importado desde que isto existe, e
+ * devolve-se tudo, como antes -- esconder linhas as cegas era pior do que
+ * mostrar a mais.
+ */
+export function categoriesOfYear<T extends { id: string }>(
+  categories: T[],
+  members: ReadonlySet<string>,
+  usedInYear: ReadonlySet<string>
+): T[] {
+  if (members.size === 0) return categories;
+  return categories.filter((c) => members.has(c.id) || usedInYear.has(c.id));
+}
+
+/** As categorias nao arquivadas do utilizador que pertencem ao ano, por ordem. */
+export async function loadYearCategories(userId: string, year: number) {
+  const [all, members, used] = await Promise.all([
+    prisma.category.findMany({
+      where: { userId, archived: false },
+      orderBy: [{ section: "asc" }, { sortOrder: "asc" }],
+    }),
+    prisma.categoryYear.findMany({
+      where: { userId, year },
+      select: { categoryId: true },
+    }),
+    prisma.transaction.findMany({
+      where: {
+        userId,
+        categoryId: { not: null },
+        date: { gte: monthDate(year, 1), lt: monthDate(year + 1, 1) },
+      },
+      select: { categoryId: true },
+      distinct: ["categoryId"],
+    }),
+  ]);
+
+  return categoriesOfYear(
+    all,
+    new Set(members.map((m) => m.categoryId)),
+    new Set(used.map((u) => u.categoryId as string))
+  );
+}
+
 export async function buildGrid(
   userId: string,
   year: number
 ): Promise<GridResponse> {
-  const categories = await prisma.category.findMany({
-    where: { userId, archived: false },
-    orderBy: [{ section: "asc" }, { sortOrder: "asc" }],
-  });
+  const categories = await loadYearCategories(userId, year);
 
   const transactions = await prisma.transaction.findMany({
     where: {
