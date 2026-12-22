@@ -1,4 +1,4 @@
-import { prisma } from "../../db/prisma";
+import { loadYearCategories } from "../budget/budget.grid";
 import { getNoteSuggestions, type NoteSuggestion } from "../budget/budget.notes.query";
 
 export type CatalogCategory = { section: string; group: string; name: string; sortOrder: number };
@@ -18,14 +18,21 @@ export async function buildCatalog(
   userId: string,
   now: () => Date = () => new Date()
 ): Promise<Catalog> {
-  const [categories, notes] = await Promise.all([
-    prisma.category.findMany({
-      where: { userId, archived: false },
-      select: { section: true, group: true, name: true, sortOrder: true },
-      orderBy: [{ section: "asc" }, { sortOrder: "asc" }],
-    }),
+  const builtAt = now();
+  // So as da folha do ano em curso, como a barra do dashboard: e nessa folha
+  // que um gasto registado hoje vai parar, e uma categoria que so a folha de
+  // outro ano tem era um gasto que o flush rejeitava.
+  const [rows, notes] = await Promise.all([
+    loadYearCategories(userId, builtAt.getFullYear()),
     getNoteSuggestions(userId),
   ]);
 
-  return { categories, notes, builtAt: now().toISOString() };
+  const categories = rows.map(({ section, group, name, sortOrder }) => ({
+    section,
+    group,
+    name,
+    sortOrder,
+  }));
+
+  return { categories, notes, builtAt: builtAt.toISOString() };
 }

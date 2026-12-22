@@ -1,6 +1,31 @@
 import { describe, it, expect } from "vitest";
 import { Prisma } from "@prisma/client";
-import { toDisplay, toStored } from "./budget.grid";
+import { categoriesOfYear, toDisplay, toStored } from "./budget.grid";
+
+describe("categoriesOfYear", () => {
+  const all = [{ id: "salario" }, { id: "salary" }, { id: "reforma" }, { id: "dividendos" }];
+
+  it("fica so com as da folha do ano", () => {
+    // "Salario" e da folha de 2025 e "Salary" da de 2026: a grelha de 2026 nao
+    // pode mostrar as duas.
+    const rows = categoriesOfYear(all, new Set(["salary", "reforma"]), new Set(["salary"]));
+    expect(rows.map((c) => c.id)).toEqual(["salary", "reforma"]);
+  });
+
+  it("mantem uma linha da folha que ainda nao tem valores", () => {
+    const rows = categoriesOfYear(all, new Set(["reforma"]), new Set());
+    expect(rows.map((c) => c.id)).toEqual(["reforma"]);
+  });
+
+  it("nunca esconde uma linha com movimentos no ano, mesmo fora da folha", () => {
+    const rows = categoriesOfYear(all, new Set(["salary"]), new Set(["dividendos"]));
+    expect(rows.map((c) => c.id)).toEqual(["salary", "dividendos"]);
+  });
+
+  it("devolve tudo enquanto o ano nao tiver sido importado", () => {
+    expect(categoriesOfYear(all, new Set(), new Set(["salary"]))).toEqual(all);
+  });
+});
 
 describe("toStored", () => {
   it("inverte poupancas e despesas, e deixa as receitas em paz", () => {

@@ -6,7 +6,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { fetchChart, fetchOverview } from "@/services/t212.service";
-import { chartData } from "@/lib/t212-metrics";
+import { chartData, tickerSymbol, withWeights } from "@/lib/t212-metrics";
+
+// Quantas posicoes o cartao mostra: as que cabem sem o tornar mais alto do que
+// a coluna do lado.
+const LARGEST = 5;
 import { formatEur, formatPercent } from "@/lib/format";
 import { useHiddenValues } from "@/context/HiddenValuesContext";
 
@@ -47,6 +51,16 @@ export function InvestmentsOverview() {
     return measured.length >= 2 ? points : [];
   }, [chart.data]);
 
+  const holdings = overview.data?.holdings;
+  const largest = useMemo(
+    () =>
+      withWeights(holdings ?? [])
+        .sort((a, b) => b.weight - a.weight)
+        .slice(0, LARGEST),
+    [holdings]
+  );
+  const positions = holdings?.length ?? 0;
+
   const snapshot = overview.data?.snapshot;
   if (!configured || !snapshot) return null;
 
@@ -63,7 +77,10 @@ export function InvestmentsOverview() {
   return (
     <Link
       href="/investments"
-      className="group block rounded-xl border bg-card p-5 outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
+      // flex-1: e o ultimo cartao da coluna da direita e estica ate ao fundo da
+      // da esquerda. Sem isto a coluna acabava mais cedo e ficava um buraco por
+      // baixo -- as duas colunas de uma fila acabam sempre a mesma altura.
+      className="group flex flex-1 flex-col rounded-xl border bg-card p-5 outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
       <div className="flex items-baseline justify-between">
         <h2 className="text-base font-semibold">Investments</h2>
         <span className="text-sm text-muted-foreground group-hover:text-foreground">
@@ -125,6 +142,40 @@ export function InvestmentsOverview() {
             />
           </AreaChart>
         </ChartContainer>
+      )}
+
+      {/* O cartao estica ate ao fundo da coluna, e so com o grafico esticado
+          ficava uma mancha sem nada para ler. As maiores posicoes sao o que se
+          quer saber a seguir ao total, e ocupam o espaco que sobra. */}
+      {largest.length > 0 && (
+        <div className="mt-4 flex flex-1 flex-col border-t pt-3">
+          <div className="flex items-baseline justify-between text-sm text-muted-foreground">
+            <span>Largest positions</span>
+            <span className="tabular-nums">
+              {positions} {positions === 1 ? "instrument" : "instruments"}
+            </span>
+          </div>
+          <ul className="mt-2 flex flex-1 flex-col justify-around gap-2">
+            {largest.map((h) => (
+              <li key={h.ticker} className="flex flex-col gap-1">
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0 truncate font-medium">
+                    {h.name || tickerSymbol(h.ticker)}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {formatPercent(h.weight)}
+                  </span>
+                </div>
+                <div className="h-1 rounded-full bg-muted">
+                  <div
+                    className="h-1 rounded-full bg-chart-income"
+                    style={{ width: `${Math.min(100, h.weight * 100)}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </Link>
   );

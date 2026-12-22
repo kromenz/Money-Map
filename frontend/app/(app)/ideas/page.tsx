@@ -19,6 +19,7 @@ import { diagnose } from "@/lib/portfolio-diagnosis";
 import {
   IdeasRequestError,
   autoFillSectors,
+  classifySectors,
   fetchReport,
   fetchReports,
   fetchTags,
@@ -101,9 +102,44 @@ export default function IdeasPage() {
     },
   });
 
+  // Os setores em falta pedem-se sozinhos, sem relatorio: o setor e da acao e
+  // nao devia depender de se ter gerado ideias. O autoFill so preenche os
+  // vazios, por isso uma escolha feita entretanto nunca e pisada.
+  const classify = useMutation({
+    mutationFn: async (signal: AbortSignal) => {
+      const { sectors } = await classifySectors(signal);
+      if (sectors.length === 0) return;
+      queryClient.setQueryData(["ideas-tags"], await autoFillSectors(sectors));
+    },
+  });
+  const classifying = useRef<AbortController | null>(null);
+  useEffect(() => () => classifying.current?.abort(), []);
+
+  const missingSectors = useMemo(() => {
+    if (!holdings || !tags.data) return 0;
+    const sectorOf = new Map(tags.data.map((t) => [t.ticker, t.sector]));
+    return holdings.filter((h) => !sectorOf.get(h.ticker)).length;
+  }, [holdings, tags.data]);
+
+  const startClassify = () => {
+    classifying.current = new AbortController();
+    classify.mutate(classifying.current.signal);
+  };
+  // Uma vez por visita: se falhar, fica o botao para tentar outra vez, em vez
+  // de a pagina insistir sozinha e gastar o plano em silencio.
+  const triedClassify = useRef(false);
+  useEffect(() => {
+    if (triedClassify.current || missingSectors === 0 || generate.isPending) return;
+    triedClassify.current = true;
+    startClassify();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missingSectors]);
+
   const amount = Number(amountText);
   const validAmount = Number.isInteger(amount) && amount >= 1 && amount <= 1_000_000;
-  const ready = Boolean(overview.data?.configured && tags.data) && validAmount;
+  // Os dois pedidos usam o mesmo processo, um de cada vez.
+  const ready =
+    Boolean(overview.data?.configured && tags.data) && validAmount && !classify.isPending;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -197,6 +233,28 @@ export default function IdeasPage() {
             </p>
           )}
 
+          {classify.isPending && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Working out the sector of {missingSectors}{" "}
+              {missingSectors === 1 ? "position" : "positions"}… this takes about a minute.
+            </p>
+          )}
+          {classify.isError && !classify.variables.aborted && (
+            <p role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+              The sectors could not be filled in automatically.
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={generate.isPending}
+                onClick={startClassify}>
+                Try again
+              </Button>
+            </p>
+          )}
+
+          {/* A mesma grelha da pagina Investments: os dois cartoes da fila ficam
+              a mesma altura. O relatorio vem por baixo, a toda a largura. */}
           <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <DiagnosisPanel diagnosis={live} />
             {/* Mudar as marcas a meio deixava o diagnostico guardado diferente do
@@ -204,7 +262,7 @@ export default function IdeasPage() {
             <PositionsTags
               holdings={overview.data.holdings}
               tags={tags.data}
-              disabled={generate.isPending}
+              disabled={generate.isPending || classify.isPending}
             />
           </div>
 
@@ -218,9 +276,21 @@ export default function IdeasPage() {
             <Skeleton className="h-64 w-full rounded-xl" />
           )}
           {reports.data?.length === 0 && !unsaved && !generate.isPending && (
-            <p className="text-sm text-muted-foreground">
-              No reports yet. Set an amount and press Generate to get ideas to study.
-            </p>
+            <form
+              onSubmit={submit}
+              className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
+              <h2 className="text-base font-semibold">No ideas yet</h2>
+              <p className="max-w-md text-sm text-muted-foreground">
+                Generate a report to get three to five long-term buying ideas for this
+                portfolio, each with its sources. It takes a minute or two.
+              </p>
+              <Button type="submit" disabled={!ready}>
+                Generate ideas for{" "}
+                <span className="tabular-nums">
+                  {validAmount ? formatEur(amount, hidden) : "…"}
+                </span>
+              </Button>
+            </form>
           )}
 
           {report && (

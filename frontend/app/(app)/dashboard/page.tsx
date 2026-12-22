@@ -33,7 +33,9 @@ const CARD_TITLE = "text-base font-semibold";
 const COLS = "cols";
 const MAIN = "main";
 const SIDE = "side";
-const COLS_CLASS = "flex flex-wrap items-start gap-6";
+// Sem items-start: as duas colunas ficam a mesma altura, e o ultimo cartao da
+// mais curta estica ate ao fundo em vez de deixar um buraco.
+const COLS_CLASS = "flex flex-wrap gap-6";
 const MAIN_CLASS = "flex min-w-0 flex-[2_1_480px] flex-col gap-6";
 const SIDE_CLASS = "flex min-w-0 flex-[1_1_300px] flex-col gap-6";
 
