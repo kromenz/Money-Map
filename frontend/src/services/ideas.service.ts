@@ -50,19 +50,15 @@ export async function saveReport(body: {
 
 // Ao proprio frontend, por isso um URL relativo e nao o `api`, que aponta ao
 // backend.
-const postGenerate = (amount: number, signal: AbortSignal) =>
-  fetch("/api/ideas/generate", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ amount }),
-    signal,
-  });
-
-export async function generateIdeas(
-  amount: number,
-  signal: AbortSignal
-): Promise<{ ideas: Idea[]; sectors: SectorGuess[] }> {
-  let res = await postGenerate(amount, signal);
+async function postToFrontend<T>(path: string, body: object, signal: AbortSignal): Promise<T> {
+  const post = () =>
+    fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  let res = await post();
 
   // O fetch nao passa pelo interceptor que renova a sessao. Um pedido pelo
   // `api` renova-a, e o 401 chega antes de o claude arrancar, por isso repetir
@@ -71,12 +67,23 @@ export async function generateIdeas(
     await fetchTags().catch(() => {
       throw new IdeasRequestError("unauthenticated");
     });
-    res = await postGenerate(amount, signal);
+    res = await post();
   }
 
   if (res.ok) return res.json();
   if (res.status === 401) throw new IdeasRequestError("unauthenticated");
   if (res.status === 403) throw new IdeasRequestError("forbidden");
-  const body = await res.json().catch(() => null);
-  throw new IdeasRequestError(typeof body?.code === "string" ? body.code : "failed");
+  const failure = await res.json().catch(() => null);
+  throw new IdeasRequestError(typeof failure?.code === "string" ? failure.code : "failed");
 }
+
+export const generateIdeas = (amount: number, signal: AbortSignal) =>
+  postToFrontend<{ ideas: Idea[]; sectors: SectorGuess[] }>(
+    "/api/ideas/generate",
+    { amount },
+    signal
+  );
+
+/** Pede ao modelo o setor das posicoes que ainda nao tem um. Nao guarda. */
+export const classifySectors = (signal: AbortSignal) =>
+  postToFrontend<{ sectors: SectorGuess[] }>("/api/ideas/classify", {}, signal);

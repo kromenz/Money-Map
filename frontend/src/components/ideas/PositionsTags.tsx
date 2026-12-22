@@ -45,50 +45,59 @@ function Row({
   const leaving = tag?.leaving ?? false;
 
   return (
-    <li className="flex flex-col gap-2 border-b py-2.5 last:border-0">
-      <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="min-w-0 truncate font-medium" title={name}>
-          {name}
-        </span>
-        <span className="shrink-0 text-muted-foreground tabular-nums">
+    // Uma linha por posicao: o nome e, por baixo, o setor como etiqueta que se
+    // clica para mudar. Era uma caixa de escolha a toda a largura por posicao,
+    // e setenta e tal caixas empilhadas liam-se como um formulario por preencher.
+    <li className="border-b py-2 last:border-0">
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <span className="max-w-full truncate text-sm font-medium" title={name}>
+            {name}
+          </span>
+          <Select
+            items={ITEMS}
+            value={tag?.sector ?? NONE}
+            disabled={disabled || save.isPending}
+            onValueChange={(value) =>
+              save.mutate({ sector: value === NONE ? null : (value as Sector) })
+            }>
+            <SelectTrigger
+              size="sm"
+              aria-label={`Sector of ${name}`}
+              title={
+                tag?.sectorAuto && tag.sector
+                  ? "Filled in automatically. Click to change it."
+                  : "Click to change the sector"
+              }
+              className={cn(
+                "w-auto max-w-full gap-1 rounded-full px-2.5 text-xs data-[size=sm]:h-6",
+                tag?.sector
+                  ? "border-transparent bg-muted"
+                  : "border-dashed text-muted-foreground"
+              )}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false} align="start" className="w-auto">
+              {ITEMS.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <span className="w-14 shrink-0 text-right text-sm text-muted-foreground tabular-nums">
           {formatPercent(holding.weight)}
         </span>
-      </div>
-      <div className="flex items-center gap-2">
-        <Select
-          items={ITEMS}
-          value={tag?.sector ?? NONE}
-          disabled={disabled || save.isPending}
-          onValueChange={(value) =>
-            save.mutate({ sector: value === NONE ? null : (value as Sector) })
-          }>
-          <SelectTrigger size="sm" aria-label={`Sector of ${name}`} className="min-w-0 flex-1">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            {ITEMS.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {tag?.sectorAuto && tag.sector && (
-          <span
-            title="Set by a report. Pick a sector to change it."
-            className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-            auto
-          </span>
-        )}
         <button
           type="button"
           role="switch"
           aria-checked={leaving}
           aria-label={`Leaving ${name}`}
+          title={leaving ? "Marked as leaving" : "Mark as leaving"}
           disabled={disabled || save.isPending}
           onClick={() => save.mutate({ leaving: !leaving })}
-          className="ml-auto flex shrink-0 items-center gap-1.5 rounded-sm text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
-          <span className={cn(!leaving && "text-muted-foreground")}>Leaving</span>
+          className="flex w-14 shrink-0 justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
           <span
             aria-hidden="true"
             className={cn(
@@ -129,6 +138,17 @@ export function PositionsTags({
 
   const list = (shown: WeightedHolding[]) => (
     <ul>
+      {/* O diagnostico ao lado conta so a carteira que fica; o peso aqui e o da
+          de hoje. */}
+      <li
+        aria-hidden="true"
+        className="flex items-center gap-3 border-b pb-1.5 text-xs text-muted-foreground">
+        <span className="flex-1">Position and sector</span>
+        <span className="w-14 text-right" title="% of today's portfolio">
+          Today
+        </span>
+        <span className="w-14 text-center">Leaving</span>
+      </li>
       {shown.map((h) => (
         <Row key={h.ticker} holding={h} tag={tagOf.get(h.ticker)} disabled={disabled} />
       ))}
@@ -143,8 +163,6 @@ export function PositionsTags({
           {rows.length} {rows.length === 1 ? "instrument" : "instruments"}
         </span>
       }>
-      {/* O diagnostico ao lado conta so a carteira que fica; isto e a de hoje. */}
-      <p className="-mt-3 text-xs text-muted-foreground">% of today&apos;s portfolio</p>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">The portfolio is empty.</p>
       ) : (

@@ -93,13 +93,38 @@ export function buildPrompt(input: {
   ].join("\n");
 }
 
+/**
+ * O pedido que so classifica setores, sem ideias. Leva o minimo: o nome, o
+ * simbolo e o ISIN de cada posicao por classificar -- nem pesos, nem moedas.
+ */
+export function buildClassifyPrompt(
+  positions: { name: string; ticker: string; isin: string }[]
+): string {
+  return [
+    "Classify each instrument below into exactly one of the allowed sectors.",
+    "",
+    ...positions.map((p) => {
+      const id = [tickerSymbol(p.ticker), p.isin && `ISIN ${p.isin}`].filter(Boolean);
+      return `- ${p.name} (${id.join(", ")})`;
+    }),
+    "",
+    "Rules:",
+    `- Sectors allowed: ${SECTORS.join(", ")}.`,
+    "- For a company use its GICS sector.",
+    '- A fund that tracks a broad market index is "Broad ETF"; a fund that tracks one sector takes that sector.',
+    '- Use "Other" only for what fits none of them (commodities, bonds, crypto).',
+    "- You know most of these already: search the web only for one you do not recognise.",
+    '- Return one entry per instrument in "sectors", with the ticker exactly as written above.',
+  ].join("\n");
+}
+
 // Os argumentos da prova. `--setting-sources project` numa pasta vazia deixa de
 // fora os plugins e hooks do utilizador; `--bare` nao serve porque perde o login.
-const claudeArgs = () => [
+const claudeArgs = (schema: object) => [
   "-p", "--setting-sources", "project",
   "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
   "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
-  "--output-format", "json", "--json-schema", JSON.stringify(IDEAS_JSON_SCHEMA),
+  "--output-format", "json", "--json-schema", JSON.stringify(schema),
 ];
 
 // Com uma chave no ambiente o claude cobrava a API sem avisar, e um URL ou um
@@ -185,7 +210,9 @@ let running = false;
 export async function runClaude(
   prompt: string,
   signal: AbortSignal,
-  deps: { spawn: typeof spawn } = { spawn }
+  deps: { spawn: typeof spawn } = { spawn },
+  // A forma que a resposta tem de ter; por omissao, a do relatorio de ideias.
+  schema: object = IDEAS_JSON_SCHEMA
 ): Promise<unknown> {
   // Antes de qualquer await, senao duas chamadas passavam as duas.
   if (running) throw new IdeasRunError("busy");
@@ -198,7 +225,7 @@ export async function runClaude(
 
     let child: ChildProcess;
     try {
-      child = deps.spawn("claude", claudeArgs(), {
+      child = deps.spawn("claude", claudeArgs(schema), {
         cwd: folder, env: loginOnlyEnv(), shell: false, windowsHide: true,
       });
     } catch (err) {
