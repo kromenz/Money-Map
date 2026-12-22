@@ -13,51 +13,104 @@ import { fetchRemaining } from "@/services/remaining.service";
 import type { ChartPoint, Holding, Snapshot } from "@/types/t212";
 import { Panel } from "./Panel";
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+const pct = (fraction: number) => `${Math.round(fraction * 100)}%`;
+const width = (fraction: number) => `${Math.min(Math.max(fraction, 0), 1) * 100}%`;
+
+// As cores das moedas vem da paleta das fatias da carteira, mas a partir da
+// segunda: a primeira e um vermelho, e neste cartao vermelho quer dizer
+// "passou a linha".
+const sliceColor = (i: number) => (i < 4 ? `var(--chart-${i + 2})` : "var(--muted-foreground)");
+
+/** O risco no sitio da linha: atravessa a barra para se ver com ela cheia. */
+function LimitMark({ at }: { at: number }) {
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
-      <dl className="flex flex-col gap-1.5 text-sm">{children}</dl>
-    </div>
+    <span
+      aria-hidden="true"
+      className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground ring-2 ring-card"
+      style={{ left: width(at) }}
+    />
+  );
+}
+
+/** "Over the 20% line" ou "Under the 20% line": o estado por escrito, nao so a cor. */
+function Verdict({ over, limit, subject }: { over: boolean; limit: number; subject?: string }) {
+  return (
+    <p
+      className={cn(
+        "flex items-center gap-1.5 text-xs",
+        over ? "font-medium text-destructive" : "text-muted-foreground"
+      )}>
+      {over && <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />}
+      {subject ? `${subject} is ${over ? "over" : "under"}` : over ? "Over" : "Under"} the{" "}
+      {pct(limit)} line
+    </p>
   );
 }
 
 /**
- * Uma linha de um bloco. `over` marca a que passou a sua linha: a negrito e
- * com a palavra escrita, para o aviso nao depender so da cor.
+ * Uma verificacao: o que mede, o numero, e uma barra com a linha marcada. O
+ * numero diz quanto; a barra diz a que distancia da linha.
  */
-function Row({
+function Meter({
   label,
+  detail,
   value,
-  note,
+  limit,
   over = false,
 }: {
   label: string;
-  value: string;
-  note?: string;
+  detail?: string;
+  value: number | null;
+  /** Sem linha, a barra so mostra a parte -- e o caso do dinheiro parado. */
+  limit?: number;
   over?: boolean;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="min-w-0 truncate text-muted-foreground" title={label}>
-        {label}
-      </dt>
-      <dd className={cn("shrink-0 font-medium tabular-nums", over && "text-destructive")}>
-        {value}
-        {note && <span className="ml-2 text-xs font-normal text-muted-foreground">{note}</span>}
-      </dd>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="text-sm font-medium">{label}</h3>
+          {detail && (
+            <p className="truncate text-xs text-muted-foreground" title={detail}>
+              {detail}
+            </p>
+          )}
+        </div>
+        <p
+          className={cn(
+            "shrink-0 text-2xl font-semibold leading-none tracking-tight tabular-nums",
+            over && "text-destructive"
+          )}>
+          {formatPercent(value)}
+        </p>
+      </div>
+      <div className="relative h-2 rounded-full bg-muted">
+        <div
+          className={cn("h-full rounded-full", over ? "bg-destructive" : "bg-foreground/70")}
+          style={{ width: width(value ?? 0) }}
+        />
+        {limit !== undefined && <LimitMark at={limit} />}
+      </div>
+      {limit !== undefined && <Verdict over={over} limit={limit} />}
     </div>
   );
 }
 
-const line = (limit: number) => `line at ${Math.round(limit * 100)}%`;
+function Tile({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-lg bg-muted/60 px-3.5 py-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("text-xl font-semibold tracking-tight tabular-nums", tone)}>{value}</dd>
+    </div>
+  );
+}
 
 /**
  * O que a carteira tem de concentrado, e se este mes ainda cabe mais.
  *
- * Nao e conselho nem sinal de compra: sao tres linhas fixas e o que as passou.
- * As percentagens ficam a vista com os valores tapados -- dizem a forma da
- * carteira, nao o tamanho dela.
+ * Nao e conselho nem sinal de compra: sao tres linhas fixas e a distancia a
+ * cada uma. As percentagens ficam a vista com os valores tapados -- dizem a
+ * forma da carteira, nao o tamanho dela.
  */
 export function RiskPanel({
   holdings,
@@ -88,82 +141,124 @@ export function RiskPanel({
   const leftToSpend = remaining.data?.months?.[monthIndex] ?? null;
 
   const flagged = new Set(report.warnings.map((w) => w.kind));
+  const overCurrency = report.warnings.find((w) => w.kind === "currency")?.currency;
+  const count = report.warnings.length;
+
+  // O resumo vai no cabecalho: quantas passaram a linha. O pormenor de cada
+  // uma esta na propria barra, e repeti-lo em frases dizia tudo duas vezes.
+  const status = !report.largest ? null : count > 0 ? (
+    <p className="flex items-center gap-1.5 rounded-full bg-destructive/10 px-3 py-1.5 text-sm font-medium text-destructive">
+      <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+      {count} of 3 over the line
+    </p>
+  ) : (
+    <p className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-sm font-medium">
+      <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-gain" />
+      Nothing to flag
+    </p>
+  );
 
   return (
-    <Panel title="Risk checks">
-      {report.warnings.length > 0 ? (
-        <ul className="flex flex-col gap-2">
-          {report.warnings.map((warning) => (
-            <li
-              key={warning.message}
-              className="flex items-start gap-2.5 rounded-lg bg-destructive/10 px-3 py-2.5 text-sm">
-              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
-              <span>{warning.message}</span>
-            </li>
-          ))}
-        </ul>
+    <Panel title="Risk checks" actions={status}>
+      {report.largest ? (
+        <div className="flex flex-col gap-6">
+          <Meter
+            label="Largest position"
+            detail={report.largest.label}
+            value={report.largest.weight}
+            limit={LIMITS.position}
+            over={flagged.has("position")}
+          />
+          <Meter
+            label="Three largest positions"
+            value={report.topThree}
+            limit={LIMITS.topThree}
+            over={flagged.has("top-three")}
+          />
+
+          {/* A moeda e uma barra partida e nao um medidor: interessa a divisao
+              toda, e a linha so se aplica as que nao sao o euro. */}
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">Currency</h3>
+            <div className="relative h-2">
+              <div aria-hidden="true" className="flex h-full gap-[2px] overflow-hidden rounded-full">
+                {report.currencies.map(({ currency, weight }, i) => (
+                  <div
+                    key={currency}
+                    className="min-w-1"
+                    style={{ flexGrow: weight, flexBasis: 0, background: currency === overCurrency ? "var(--destructive)" : sliceColor(i) }}
+                  />
+                ))}
+              </div>
+              {/* A marca mede a primeira fatia, a maior. Com o euro a frente nao
+                  ha linha nenhuma para ela passar. */}
+              {!["EUR", "Unknown"].includes(report.currencies[0].currency) && (
+                <LimitMark at={LIMITS.currency} />
+              )}
+            </div>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              {report.currencies.map(({ currency, weight }, i) => (
+                <li key={currency} className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-2.5 shrink-0 rounded-[3px]"
+                    style={{ background: currency === overCurrency ? "var(--destructive)" : sliceColor(i) }}
+                  />
+                  <span className="text-muted-foreground">{currency}</span>
+                  <span
+                    className={cn(
+                      "font-medium tabular-nums",
+                      currency === overCurrency && "text-destructive"
+                    )}>
+                    {formatPercent(weight)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {overCurrency ? (
+              <Verdict over limit={LIMITS.currency} subject={overCurrency} />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                No currency other than the euro is over the {pct(LIMITS.currency)} line
+              </p>
+            )}
+          </div>
+        </div>
       ) : (
-        <p className="flex items-start gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-sm">
-          <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <span>
-            {report.largest
-              ? "Nothing to flag: no position, currency or top three is over its line."
-              : "Nothing to flag: there are no open positions to check."}
-          </span>
+        <p className="text-sm text-muted-foreground">
+          There are no open positions to check yet.
         </p>
       )}
 
-      {report.largest && (
-        <Block title="Concentration">
-          <Row
-            label={`Largest: ${report.largest.label}`}
-            value={formatPercent(report.largest.weight)}
-            note={line(LIMITS.position)}
-            over={flagged.has("position")}
-          />
-          <Row
-            label="Three largest"
-            value={formatPercent(report.topThree)}
-            note={line(LIMITS.topThree)}
-            over={flagged.has("top-three")}
-          />
-        </Block>
-      )}
-
-      {report.currencies.length > 0 && (
-        <Block title="Currency">
-          {report.currencies.map(({ currency, weight }) => (
-            <Row
-              key={currency}
-              label={currency}
-              value={formatPercent(weight)}
-              over={report.warnings.some((w) => w.currency === currency)}
-            />
-          ))}
-        </Block>
-      )}
-
-      <Block title="Idle cash">
-        <Row
-          label="Cash, as a share of the account"
-          value={formatPercent(report.cashShare)}
-          note={snapshot ? formatEur(Number(snapshot.cash), hidden) : undefined}
-        />
-      </Block>
+      <Meter
+        label="Idle cash"
+        detail={
+          snapshot
+            ? `${formatEur(Number(snapshot.cash), hidden)} of the account is not invested`
+            : undefined
+        }
+        value={report.cashShare}
+      />
 
       {/* Lado a lado para a pergunta "cabe mais este mes?": o que ja foi para a
-          corretora e o que o orcamento ainda tem por gastar. */}
-      <Block title={`${MONTH_NAMES[monthIndex]} so far`}>
-        <Row
-          label="Deposited at the broker"
-          value={deposited === null ? "—" : formatSignedEur(deposited, hidden)}
-        />
-        <Row
-          label="Left to spend in the budget"
-          value={leftToSpend === null ? "—" : formatEur(leftToSpend, hidden)}
-          over={!hidden && leftToSpend !== null && leftToSpend < 0}
-        />
-      </Block>
+          corretora e o que o orcamento ainda tem por gastar. Encostado ao
+          fundo, para o cartao acabar aqui quando estica ate a altura do vizinho. */}
+      <div className="mt-auto flex flex-col gap-2 border-t pt-4">
+        <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {MONTH_NAMES[monthIndex]} so far
+        </h3>
+        <dl className="grid grid-cols-2 gap-3">
+          <Tile
+            label="Sent to the broker"
+            value={deposited === null ? "—" : formatSignedEur(deposited, hidden)}
+          />
+          <Tile
+            label="Left to spend"
+            value={leftToSpend === null ? "—" : formatEur(leftToSpend, hidden)}
+            tone={!hidden && leftToSpend !== null && leftToSpend < 0 ? "text-destructive" : undefined}
+          />
+        </dl>
+      </div>
     </Panel>
   );
 }
