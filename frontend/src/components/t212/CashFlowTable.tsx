@@ -49,7 +49,7 @@ export function CashFlowTable() {
 
   return (
     <Panel title="Cash">
-      <ul className="flex flex-col gap-3.5">
+      <ul className="flex flex-1 flex-col gap-3.5">
         {(data?.items ?? []).map((c) => {
           const { label, icon: Icon } = TYPES[c.type] ?? { label: c.type, icon: CircleDotIcon };
 

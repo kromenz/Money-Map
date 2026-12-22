@@ -225,7 +225,7 @@ export default function InvestmentsPage() {
           </div>
 
           {/* O passado em cima, o que pode vir e o que pesa hoje logo abaixo. */}
-          <div className={`${COLS} items-start`}>
+          <div className={COLS}>
             <ProjectionPanel points={chart.data ?? []} snapshot={data.snapshot} />
             <RiskPanel
               holdings={data.holdings}
@@ -234,7 +234,7 @@ export default function InvestmentsPage() {
             />
           </div>
 
-          <div className={`${COLS} items-start`}>
+          <div className={COLS}>
             <HoldingsTable holdings={data.holdings} />
             <CashFlowTable />
           </div>
