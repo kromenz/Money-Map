@@ -9,6 +9,8 @@ export const LIMITS = { position: 0.2, topThree: 0.5, currency: 0.8 } as const;
 export type RiskWarning = {
   kind: "position" | "top-three" | "currency";
   message: string;
+  /** So nos avisos de moeda: qual delas passou a linha. */
+  currency?: string;
 };
 
 export type RiskReport = {
@@ -92,6 +94,7 @@ export function riskChecks(holdings: Holding[], snapshot: Snapshot | null): Risk
     if (currency === HOME || currency === UNKNOWN || weight <= LIMITS.currency) continue;
     warnings.push({
       kind: "currency",
+      currency,
       message: `${pct(weight)} of the portfolio is in ${currency}, above the ${pct(LIMITS.currency)} line.`,
     });
   }

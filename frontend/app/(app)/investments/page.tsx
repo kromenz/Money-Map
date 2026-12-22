@@ -12,6 +12,8 @@ import { SyncControl, SyncIssues } from "@/components/t212/SyncStatus";
 import { PortfolioChart } from "@/components/t212/PortfolioChart";
 import { HoldingsTable } from "@/components/t212/HoldingsTable";
 import { DividendsPanel } from "@/components/t212/DividendsPanel";
+import { ProjectionPanel } from "@/components/t212/ProjectionPanel";
+import { RiskPanel } from "@/components/t212/RiskPanel";
 import { OrdersTable } from "@/components/t212/OrdersTable";
 import { CashFlowTable } from "@/components/t212/CashFlowTable";
 import { NotConfigured } from "@/components/t212/NotConfigured";
@@ -150,12 +152,17 @@ export default function InvestmentsPage() {
     return (
       <div className="space-y-6">
         <PageHeader title="Investments" />
-        {/* A forma da pagina: resumo, grafico e dividendos, carteira e caixa. */}
+        {/* A forma da pagina: resumo, grafico e dividendos, projecao e risco,
+            carteira e caixa. */}
         <div className="space-y-6" aria-hidden="true">
           <Skeleton className="h-32 w-full rounded-xl" />
           <div className={COLS}>
             <Skeleton className="h-[30rem] w-full rounded-xl" />
             <Skeleton className="h-[30rem] w-full rounded-xl" />
+          </div>
+          <div className={COLS}>
+            <Skeleton className="h-[34rem] w-full rounded-xl" />
+            <Skeleton className="h-[34rem] w-full rounded-xl" />
           </div>
           <div className={COLS}>
             <Skeleton className="h-96 w-full rounded-xl" />
@@ -215,6 +222,16 @@ export default function InvestmentsPage() {
           <div className={COLS}>
             <PortfolioChart points={chart.data ?? []} />
             <DividendsPanel names={names} />
+          </div>
+
+          {/* O passado em cima, o que pode vir e o que pesa hoje logo abaixo. */}
+          <div className={`${COLS} items-start`}>
+            <ProjectionPanel points={chart.data ?? []} snapshot={data.snapshot} />
+            <RiskPanel
+              holdings={data.holdings}
+              snapshot={data.snapshot}
+              points={chart.data ?? []}
+            />
           </div>
 
           <div className={`${COLS} items-start`}>
