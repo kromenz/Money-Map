@@ -23,6 +23,14 @@ function nullableNumber(fallback: number) {
     .transform((v) => v ?? fallback);
 }
 
+/** O mesmo para os textos que so enfeitam: null e ausente dao "". */
+function nullableString() {
+  return z
+    .string()
+    .nullish()
+    .transform((v) => v ?? "");
+}
+
 /**
  * Variante sem valor por omissao: para campos onde null/ausente tem de
  * continuar a significar "sem dado", nao "zero" -- netValue, que o
@@ -42,9 +50,9 @@ function nullableOptionalNumber() {
 
 export const instrumentSchema = z.object({
   ticker: z.string(),
-  isin: z.string().default(""),
-  name: z.string().default(""),
-  currency: z.string().default(""),
+  isin: nullableString(),
+  name: nullableString(),
+  currency: nullableString(),
 });
 
 export const accountSummarySchema = z.object({

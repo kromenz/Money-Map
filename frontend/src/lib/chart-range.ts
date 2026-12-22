@@ -33,10 +33,11 @@ export type RangePoint = ChartDatum & { time: number };
 /**
  * Os pontos de um periodo, prontos para um eixo de tempo.
  *
- * O investido e uma funcao em degrau: entra no periodo com o valor que ja
- * trazia e segue ate hoje. O valor de mercado nunca se arrasta, e entre dois
- * dias medidos que nao sao seguidos entra um ponto vazio, para o grafico nao
- * os ligar por cima de dias que ninguem mediu.
+ * O investido e o depositado sao funcoes em degrau: entram no periodo com o
+ * valor que ja traziam e seguem ate hoje. Os valores medidos (mercado e total
+ * da conta) nunca se arrastam, e entre dois dias medidos que nao sao seguidos
+ * entra um ponto vazio, para o grafico nao os ligar por cima de dias que
+ * ninguem mediu.
  */
 export function rangeSeries(points: ChartDatum[], range: ChartRange, today: string): RangePoint[] {
   if (points.length === 0) return [];
@@ -46,27 +47,35 @@ export function rangeSeries(points: ChartDatum[], range: ChartRange, today: stri
   const inside = start === null ? points : points.filter((p) => p.date >= start);
 
   const rows: ChartDatum[] = [];
-  let carried = before.at(-1)?.invested ?? null;
+  const last = before.at(-1);
+  let invested = last?.invested ?? null;
+  let deposited = last?.deposited ?? null;
+
+  // Um dia que so existe para segurar os degraus: sem medicao nenhuma.
+  const filler = (date: string): ChartDatum => ({
+    date,
+    invested,
+    deposited,
+    marketValue: null,
+    totalValue: null,
+  });
 
   if (start !== null && before.length > 0 && inside[0]?.date !== start) {
-    rows.push({ date: start, invested: carried, marketValue: null });
+    rows.push(filler(start));
   }
 
   for (const point of inside) {
     const prev = rows.at(-1);
     if (prev && prev.marketValue !== null && point.marketValue !== null) {
       const dayAfter = isoDay(Date.parse(prev.date) + DAY_MS);
-      if (dayAfter < point.date) {
-        rows.push({ date: dayAfter, invested: carried, marketValue: null });
-      }
+      if (dayAfter < point.date) rows.push(filler(dayAfter));
     }
     rows.push(point);
-    carried = point.invested;
+    invested = point.invested;
+    deposited = point.deposited;
   }
 
-  if (rows.at(-1)!.date < today) {
-    rows.push({ date: today, invested: carried, marketValue: null });
-  }
+  if (rows.at(-1)!.date < today) rows.push(filler(today));
 
   return rows.map((r) => ({ ...r, time: Date.parse(r.date) }));
 }

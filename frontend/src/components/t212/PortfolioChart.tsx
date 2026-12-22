@@ -15,14 +15,24 @@ import {
   formatTick,
   rangeSeries,
   type ChartRange,
+  type RangePoint,
 } from "@/lib/chart-range";
+import { chartSummary, latestValues, type SeriesKey } from "@/lib/chart-summary";
 import { chartData } from "@/lib/t212-metrics";
-import { formatDay } from "@/lib/format";
+import {
+  HIDDEN,
+  formatDay,
+  formatEur,
+  formatSignedEur,
+  formatSignedPercent,
+} from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { localIsoDate } from "@/lib/new-year";
 import { eurTooltipFormatter } from "@/components/chart-tooltip-eur";
 import { useHiddenValues } from "@/context/HiddenValuesContext";
 import type { ChartPoint } from "@/types/t212";
 import { Panel } from "./Panel";
+import { toneOf } from "./tone";
 
 // As cores vivem so aqui: o <ChartStyle> do ui/chart.tsx transforma cada
 // entrada com "color" numa custom property --color-<chave>.
@@ -31,10 +41,19 @@ import { Panel } from "./Panel";
 // reporta, e esta linha e refeita a partir das ordens, que ignora taxas e nao
 // ve titulos transferidos de outra corretora. Podem divergir sem que nenhum
 // esteja errado.
+//
+// Sao dois pares, e a ordem diz quais: o total da conta le-se contra o que la
+// foi depositado, o valor de mercado contra o que foi investido. Cruzar os
+// pares engana -- o valor de mercado nao conta o dinheiro parado, e posto ao
+// lado dos depositos parecia uma perda que nao existe.
 const config = {
-  invested: { label: "Invested (from orders)", color: "var(--chart-savings)" },
+  totalValue: { label: "Account value", color: "var(--foreground)" },
+  deposited: { label: "Net deposits", color: "var(--chart-3)" },
   marketValue: { label: "Market value", color: "var(--gain)" },
+  invested: { label: "Invested (from orders)", color: "var(--chart-savings)" },
 } satisfies ChartConfig;
+
+const SERIES = Object.keys(config) as SeriesKey[];
 
 const RANGE_NAMES: Record<ChartRange, string> = {
   "1W": "Last week",
@@ -54,11 +73,52 @@ const axisEur = new Intl.NumberFormat("en-IE", {
   maximumFractionDigits: 2,
 });
 
+// O ponto debaixo do rato: um anel da cor do cartao separa-o da linha.
+const ACTIVE_DOT = { r: 5, stroke: "var(--card)", strokeWidth: 2 };
+
+/**
+ * Os pontos de uma linha medida. Uma bolinha em cada dia enchia a linha de
+ * contas; so ficam as duas que dizem alguma coisa:
+ *
+ * - a ultima medicao, maior e com um halo, que e para onde o olho vai;
+ * - um dia medido sozinho, sem vizinhos, que sem bolinha nao se via de todo --
+ *   uma linha precisa de dois pontos para existir.
+ */
+function measuredDot(rows: RangePoint[], key: "totalValue" | "marketValue", color: string) {
+  let lastIndex = -1;
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    if (rows[i][key] !== null) {
+      lastIndex = i;
+      break;
+    }
+  }
+
+  function Dot({ cx, cy, index }: { cx?: number; cy?: number; index?: number }) {
+    const k = `${key}-${index}`;
+    if (cx == null || cy == null || index == null || rows[index]?.[key] == null) {
+      return <g key={k} />;
+    }
+
+    if (index === lastIndex) {
+      return (
+        <g key={k}>
+          <circle cx={cx} cy={cy} r={9} fill={color} opacity={0.18} />
+          <circle cx={cx} cy={cy} r={4} fill={color} stroke="var(--card)" strokeWidth={2} />
+        </g>
+      );
+    }
+
+    const alone = rows[index - 1]?.[key] == null && rows[index + 1]?.[key] == null;
+    return alone ? <circle key={k} cx={cx} cy={cy} r={2.5} fill={color} /> : <g key={k} />;
+  }
+
+  return Dot;
+}
+
 /**
  * connectNulls fica a false de proposito. Um dia sem snapshot e um dia em que a
  * app nao correu: ligar os pontos por cima desenhava uma medicao que nunca
- * existiu. Dai as bolinhas no valor de mercado -- sem elas, um dia medido
- * sozinho nao se via.
+ * existiu.
  */
 export function PortfolioChart({ points }: { points: ChartPoint[] }) {
   const hidden = useHiddenValues();
@@ -70,12 +130,15 @@ export function PortfolioChart({ points }: { points: ChartPoint[] }) {
   );
   const formatter = useMemo(() => eurTooltipFormatter(config, undefined, hidden), [hidden]);
 
+  const summary = useMemo(() => chartSummary(data, range === "All"), [data, range]);
+  const latest = useMemo(() => latestValues(data), [data]);
+
   const start = data[0]?.time ?? 0;
   const end = data.at(-1)?.time ?? 0;
 
   return (
     <Panel
-      title="Invested vs market value"
+      title="Portfolio over time"
       actions={
         <div role="group" aria-label="Period" className="flex gap-0.5 rounded-lg bg-muted p-1">
           {CHART_RANGES.map((r) => (
@@ -100,23 +163,85 @@ export function PortfolioChart({ points }: { points: ChartPoint[] }) {
         </p>
       ) : (
         <>
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-            {Object.entries(config).map(([key, c]) => (
+          {/* Os numeros a vista, sem ser preciso passar o rato: quanto a conta
+              cresceu por si no periodo escolhido, e quanto la foi posto. O
+              total nao se repete aqui -- e o "Portfolio total" do topo da
+              pagina, sempre o mesmo numero, e so tirava altura ao grafico. */}
+          <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+            <dl className="flex gap-x-8">
+              <div className="flex flex-col gap-1">
+                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {/* O dia vem da primeira medicao do periodo, que pode ser
+                      mais tarde do que o inicio dele. */}
+                  {summary.since ? `Gain since ${formatDay(summary.since, today)}` : "Gain, all time"}
+                </dt>
+                <dd
+                  className={cn(
+                    "text-3xl font-bold tracking-tight tabular-nums sm:text-4xl",
+                    !hidden && summary.gain !== null && toneOf(summary.gain)
+                  )}>
+                  {summary.gain === null ? "—" : formatSignedEur(summary.gain, hidden)}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1">
+                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Return
+                </dt>
+                <dd
+                  className={cn(
+                    "text-3xl font-bold tracking-tight tabular-nums sm:text-4xl",
+                    !hidden && summary.gain !== null && toneOf(summary.gain)
+                  )}>
+                  {hidden && summary.gainRate !== null
+                    ? HIDDEN
+                    : formatSignedPercent(summary.gainRate)}
+                </dd>
+              </div>
+            </dl>
+
+            {/* Na mesma linha dos outros numeros: numa linha so sua tirava
+                altura ao grafico, que e quem mais precisa dela. */}
+            {summary.deposited !== null && (
+              <p className="mb-1 flex w-fit items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm">
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 rounded-full"
+                  style={{ background: config.deposited.color }}
+                />
+                <span className="font-semibold tabular-nums">
+                  {formatEur(summary.deposited, hidden)}
+                </span>
+                <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  Net deposits
+                </span>
+              </p>
+            )}
+          </div>
+
+          {/* A legenda leva o ultimo valor de cada linha: e ela que diz os
+              numeros do fim do grafico sem os escrever por cima das linhas. */}
+          <ul className="flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-muted-foreground">
+            {SERIES.map((key) => (
               <li key={key} className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
                   className="size-2.5 rounded-[3px]"
-                  style={{ background: c.color }}
+                  style={{ background: config[key].color }}
                 />
-                {c.label}
+                {config[key].label}
+                {latest[key] !== null && (
+                  <span className="font-medium tabular-nums text-foreground">
+                    {formatEur(latest[key], hidden)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
           <ChartContainer
             config={config}
             className="aspect-auto h-[300px] w-full xl:h-auto xl:min-h-[340px] xl:flex-1">
-            <LineChart data={data} margin={{ top: 8, left: 0, right: 16 }}>
-              <CartesianGrid vertical={false} />
+            <LineChart data={data} margin={{ top: 12, left: 0, right: 16 }}>
+              <CartesianGrid vertical={false} strokeDasharray="2 6" strokeOpacity={0.6} />
               <XAxis
                 dataKey="time"
                 type="number"
@@ -151,22 +276,57 @@ export function PortfolioChart({ points }: { points: ChartPoint[] }) {
                   />
                 }
               />
+              {/* Pela ordem do config, que e a da legenda e a do tooltip.
+
+                  Dois tracos para duas naturezas: o que foi medido e curva
+                  cheia, o que e so um nivel de referencia (depositado,
+                  investido) e degrau tracejado e mais fino. Assim a diferenca
+                  nao depende so da cor. */}
+              {/* Sem preenchimento por baixo: com dias por medir, cada troco
+                  solto virava uma coluna cinzenta ate ao eixo. */}
               <Line
-                type="stepAfter"
-                dataKey="invested"
-                stroke="var(--color-invested)"
-                dot={false}
-                strokeWidth={2}
+                type="monotone"
+                dataKey="totalValue"
+                stroke="var(--color-totalValue)"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                dot={measuredDot(data, "totalValue", "var(--color-totalValue)")}
+                activeDot={ACTIVE_DOT}
                 connectNulls={false}
                 isAnimationActive={false}
               />
               <Line
-                type="linear"
+                type="stepAfter"
+                dataKey="deposited"
+                stroke="var(--color-deposited)"
+                strokeWidth={1.5}
+                strokeDasharray="5 4"
+                dot={false}
+                activeDot={ACTIVE_DOT}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+              <Line
+                type="monotone"
                 dataKey="marketValue"
                 stroke="var(--color-marketValue)"
-                dot={{ r: 2.5, fill: "var(--color-marketValue)", strokeWidth: 0 }}
-                activeDot={{ r: 4 }}
                 strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                dot={measuredDot(data, "marketValue", "var(--color-marketValue)")}
+                activeDot={ACTIVE_DOT}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+              <Line
+                type="stepAfter"
+                dataKey="invested"
+                stroke="var(--color-invested)"
+                strokeWidth={1.5}
+                strokeDasharray="5 4"
+                dot={false}
+                activeDot={ACTIVE_DOT}
                 connectNulls={false}
                 isAnimationActive={false}
               />

@@ -110,7 +110,15 @@ export default function DarkVeil({
     // tamanho todo em CSS px, so o buffer e que e menor e esticado.
     const dpr = Math.min(window.devicePixelRatio || 1, 1) * resolutionScale;
 
-    const renderer = new Renderer({ dpr, canvas, antialias: false });
+    // Sem WebGL (aceleracao desligada, GPU bloqueada, sessao remota) o ogl
+    // regista o erro e logo a seguir rebenta a escrever em gl.renderer. O veu e
+    // decoracao: sem ele fica o fundo liso, mas o login tem de continuar a abrir.
+    let renderer: Renderer;
+    try {
+      renderer = new Renderer({ dpr, canvas, antialias: false });
+    } catch {
+      return;
+    }
 
     const gl = renderer.gl;
     const geometry = new Triangle(gl);
