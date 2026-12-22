@@ -7,7 +7,9 @@ alongside it.
 I built it because I wanted the answers a finance app gives — how is this month
 going, how much is left to spend, is the portfolio growing — without giving up
 the spreadsheet or handing my numbers to someone else's service. Everything runs
-on my own computer.
+on my own computer. The one exception is the Ideas page, which, only when I ask,
+sends what I hold, its weights in percent and the amount to invest to Claude
+(Anthropic) through Claude Code, never quantities, values or the account total.
 
 ## The idea
 
