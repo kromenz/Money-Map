@@ -114,6 +114,7 @@ export const prismaRepo: SyncRepo = {
         data: rows.map((r) => ({
           userId,
           ticker: r.ticker,
+          isin: r.isin,
           name: r.name,
           currency: r.currency,
           quantity: dec(r.quantity),

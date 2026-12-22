@@ -10,6 +10,7 @@ export type Snapshot = {
 
 export type Holding = {
   ticker: string;
+  isin: string;
   name: string;
   currency: string;
   quantity: string;

@@ -12,6 +12,7 @@ export type CashFlowKind = (typeof CASH_FLOW_TYPES)[number];
 
 export type HoldingRow = {
   ticker: string;
+  isin: string;
   name: string;
   currency: string;
   quantity: string;
@@ -92,6 +93,7 @@ export function toHoldingRows(positions: Position[]): HoldingRow[] {
 
     return {
       ticker: p.instrument.ticker,
+      isin: p.instrument.isin,
       name: p.instrument.name,
       currency: p.instrument.currency,
       quantity: qty(p.quantity),

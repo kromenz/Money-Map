@@ -12,6 +12,7 @@ import {
 const holding = (ticker: string, currentValue: string) => ({
   ticker,
   name: ticker,
+  isin: "",
   currency: "EUR",
   quantity: "1.00000000",
   averagePricePaid: "10.00000000",

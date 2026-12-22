@@ -5,6 +5,7 @@ import type { Holding, Snapshot } from "@/types/t212";
 const holding = (name: string, currentValue: number, currency = "EUR"): Holding => ({
   ticker: `${name}_EQ`,
   name,
+  isin: "",
   currency,
   quantity: "1",
   averagePricePaid: "1",
