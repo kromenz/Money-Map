@@ -9,6 +9,7 @@ import {
   ChartColumn,
   Columns3,
   FilePlus,
+  Lightbulb,
   RefreshCw,
   Table2,
   TrendingUp,
@@ -28,6 +29,7 @@ const NAV = [
   { href: "/years", label: "Compare years", icon: Columns3 },
   { href: "/table", label: "Full table", icon: Table2 },
   { href: "/investments", label: "Investments", icon: TrendingUp },
+  { href: "/ideas", label: "Ideas", icon: Lightbulb },
 ] as const;
 
 /**

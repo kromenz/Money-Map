@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from "react";
 import axios from "axios";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { buttonVariants } from "@/components/ui/button";
+import { fetchTags } from "@/services/ideas.service";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { ValuesToggle } from "@/components/ValuesToggle";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,6 +67,14 @@ export default function InvestmentsPage() {
     // O ponto de hoje do grafico e reescrito a cada sincronizacao.
     refetchInterval: LIVE_REFRESH_MS,
   });
+
+  // A mesma chave da pagina Ideas: marcar uma posicao de saida la muda aqui o
+  // Risk checks.
+  const tags = useQuery({ queryKey: ["ideas-tags"], queryFn: fetchTags });
+  const leaving = useMemo(
+    () => new Set((tags.data ?? []).filter((t) => t.leaving).map((t) => t.ticker)),
+    [tags.data]
+  );
 
   // As ordens e os dividendos so trazem o ticker; o nome e a moeda estao na
   // posicao em carteira.
@@ -193,6 +204,11 @@ export default function InvestmentsPage() {
             syncing={sync.isPending}
           />
         )}
+        {data.configured && (
+          <Link href="/ideas" className={buttonVariants({ variant: "outline" })}>
+            Ideas
+          </Link>
+        )}
         <ValuesToggle />
       </PageHeader>
 
@@ -231,6 +247,7 @@ export default function InvestmentsPage() {
               holdings={data.holdings}
               snapshot={data.snapshot}
               points={chart.data ?? []}
+              leaving={leaving}
             />
           </div>
 

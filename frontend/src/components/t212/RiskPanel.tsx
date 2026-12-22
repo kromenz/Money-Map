@@ -116,17 +116,23 @@ export function RiskPanel({
   holdings,
   snapshot,
   points,
+  leaving,
 }: {
   holdings: Holding[];
   snapshot: Snapshot | null;
   points: ChartPoint[];
+  /** Os tickers marcados como de saida: ficam fora dos pesos. */
+  leaving: ReadonlySet<string>;
 }) {
   const hidden = useHiddenValues();
   const today = localIsoDate();
   const year = Number(today.slice(0, 4));
   const monthIndex = Number(today.slice(5, 7)) - 1;
 
-  const report = useMemo(() => riskChecks(holdings, snapshot), [holdings, snapshot]);
+  const report = useMemo(
+    () => riskChecks(holdings, snapshot, leaving),
+    [holdings, snapshot, leaving]
+  );
   const deposited = useMemo(() => depositedThisMonth(chartData(points), today), [points, today]);
 
   // A mesma chave do dashboard, de proposito: partilha a cache, e tudo o que
@@ -226,7 +232,15 @@ export function RiskPanel({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          There are no open positions to check yet.
+          {report.excluded.length > 0
+            ? "Every position is marked as leaving."
+            : "There are no open positions to check yet."}
+        </p>
+      )}
+
+      {report.excluded.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Not counting: {report.excluded.join(", ")} (leaving)
         </p>
       )}
 
