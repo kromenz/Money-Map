@@ -110,8 +110,29 @@ describe("riskChecks", () => {
         currencies: [],
         cashShare: null,
         warnings: [],
+        excluded: [],
       });
     }
+  });
+
+  it("as posicoes de saida ficam fora dos pesos, mas nao da conta", () => {
+    const holdings = [
+      { ...holding("Take-Two", 500, "USD"), ticker: "TTWO" },
+      holding("AAPL", 300, "USD"),
+      holding("VWCE", 150),
+      holding("JNJ", 50, "USD"),
+    ];
+    const account = snapshot(250, 1250);
+
+    const out = riskChecks(holdings, account, new Set(["TTWO"]));
+
+    expect(out.largest).toEqual({ label: "AAPL", weight: 0.6 });
+    expect(out.currencies).toEqual([
+      { currency: "USD", weight: 0.7 },
+      { currency: "EUR", weight: 0.3 },
+    ]);
+    expect(out.excluded).toEqual(["Take-Two"]);
+    expect(out.cashShare).toBe(riskChecks(holdings, account).cashShare);
   });
 
   it("sem total na conta nao ha parte em caixa", () => {

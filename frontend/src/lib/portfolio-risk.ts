@@ -23,6 +23,8 @@ export type RiskReport = {
   /** A parte da conta que esta em caixa, sem investir. */
   cashShare: number | null;
   warnings: RiskWarning[];
+  /** Os nomes das posicoes de saida, deixadas fora dos pesos. */
+  excluded: string[];
 };
 
 const HOME = "EUR";
@@ -38,6 +40,52 @@ const currencyOf = (h: Holding) => {
 
 const pct = (weight: number) => `${Math.round(weight * 100)}%`;
 
+export type Position = { ticker: string; label: string; currency: string; value: number };
+
+/** As posicoes com nome, moeda e valor prontos a somar, da maior para a menor. */
+export function positionsOf(holdings: Holding[]): Position[] {
+  return holdings
+    .map((h) => ({
+      ticker: h.ticker,
+      label: h.name || tickerSymbol(h.ticker),
+      currency: currencyOf(h),
+      value: Number(h.currentValue),
+    }))
+    .sort((a, b) => b.value - a.value);
+}
+
+/** A parte de cada grupo no mercado, da maior para a menor. Vazio sem mercado. */
+export function weightsBy<K>(
+  positions: Position[],
+  market: number,
+  keyOf: (p: Position) => K
+): [K, number][] {
+  if (!(market > 0)) return [];
+  const byKey = new Map<K, number>();
+  for (const p of positions) {
+    byKey.set(keyOf(p), (byKey.get(keyOf(p)) ?? 0) + p.value);
+  }
+  return [...byKey]
+    .map(([key, value]): [K, number] => [key, value / market])
+    .sort((a, b) => b[1] - a[1]);
+}
+
+/** A conta da concentracao. Recebe as posicoes ja ordenadas por positionsOf. */
+export function concentration(positions: Position[]) {
+  const market = positions.reduce((acc, p) => acc + p.value, 0);
+  const some = market > 0;
+
+  return {
+    market,
+    largest: some ? { label: positions[0].label, weight: positions[0].value / market } : null,
+    topThree: some ? positions.slice(0, 3).reduce((acc, p) => acc + p.value, 0) / market : null,
+    currencies: weightsBy(positions, market, (p) => p.currency).map(([currency, weight]) => ({
+      currency,
+      weight,
+    })),
+  };
+}
+
 /**
  * O que a carteira tem de concentrado, lido das posicoes que a pagina ja tem.
  *
@@ -47,34 +95,27 @@ const pct = (weight: number) => `${Math.round(weight * 100)}%`;
  *
  * A moeda e a do instrumento. Um ETF mundial cotado em euros conta como euro,
  * mesmo com accoes americanas la dentro -- e o que a corretora sabe dizer.
+ *
+ * As posicoes de saida (leaving, por ticker) nao entram nos pesos. A parte em
+ * caixa e da conta e nao muda com elas.
  */
-export function riskChecks(holdings: Holding[], snapshot: Snapshot | null): RiskReport {
+export function riskChecks(
+  holdings: Holding[],
+  snapshot: Snapshot | null,
+  leaving: ReadonlySet<string> = new Set()
+): RiskReport {
   const total = snapshot ? Number(snapshot.totalValue) : 0;
   const cashShare = snapshot && total > 0 ? Number(snapshot.cash) / total : null;
 
-  const positions = holdings
-    .map((h) => ({
-      label: h.name || tickerSymbol(h.ticker),
-      currency: currencyOf(h),
-      value: Number(h.currentValue),
-    }))
-    .sort((a, b) => b.value - a.value);
-  const market = positions.reduce((acc, p) => acc + p.value, 0);
+  const all = positionsOf(holdings);
+  const excluded = all.filter((p) => leaving.has(p.ticker)).map((p) => p.label);
+  const { largest, topThree, currencies } = concentration(
+    all.filter((p) => !leaving.has(p.ticker))
+  );
 
-  if (!(market > 0)) {
-    return { largest: null, topThree: null, currencies: [], cashShare, warnings: [] };
+  if (largest === null || topThree === null) {
+    return { largest: null, topThree: null, currencies: [], cashShare, warnings: [], excluded };
   }
-
-  const largest = { label: positions[0].label, weight: positions[0].value / market };
-  const topThree = positions.slice(0, 3).reduce((acc, p) => acc + p.value, 0) / market;
-
-  const byCurrency = new Map<string, number>();
-  for (const p of positions) {
-    byCurrency.set(p.currency, (byCurrency.get(p.currency) ?? 0) + p.value);
-  }
-  const currencies = [...byCurrency]
-    .map(([currency, value]) => ({ currency, weight: value / market }))
-    .sort((a, b) => b.weight - a.weight);
 
   const warnings: RiskWarning[] = [];
 
@@ -99,7 +140,7 @@ export function riskChecks(holdings: Holding[], snapshot: Snapshot | null): Risk
     });
   }
 
-  return { largest, topThree, currencies, cashShare, warnings };
+  return { largest, topThree, currencies, cashShare, warnings, excluded };
 }
 
 /**
