@@ -244,6 +244,25 @@ async function writeAndVerify(
     });
   }
 
+  // 1c. As categorias deste ano: espelho da folha, como tudo o resto.
+  //
+  // E o que deixa a grelha e a lista de escolha de um ano mostrar so as linhas
+  // da folha desse ano. Sem isto um ano mostrava as de todos, e duas folhas com
+  // nomes diferentes para a mesma linha davam "Salario" e "Salary" lado a lado.
+  await tx.categoryYear.deleteMany({ where: { userId, year } });
+  const memberIds = [
+    ...new Set(
+      parsed.categories
+        .map((c) => categoryIds.get(categoryKey(c)))
+        .filter((id): id is string => id !== undefined)
+    ),
+  ];
+  if (memberIds.length > 0) {
+    await tx.categoryYear.createMany({
+      data: memberIds.map((categoryId) => ({ categoryId, userId, year })),
+    });
+  }
+
   // 2. Transacoes: apagar o ambito e reescrever.
   //
   // O upsert por externalId nunca apagava nada, por isso uma linha removida da

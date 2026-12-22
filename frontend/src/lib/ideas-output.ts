@@ -156,6 +156,21 @@ function sectorTags(v: unknown, untagged: ReadonlySet<string>) {
   return [...tags].map(([ticker, sector]) => ({ ticker, sector }));
 }
 
+/** A resposta do pedido que so classifica: um setor por posicao. */
+export const SECTORS_JSON_SCHEMA: object = object({
+  sectors: { type: "array", items: object({ ticker: string, sector: { enum: SECTORS } }) },
+});
+
+/** So setores da lista, e so para posicoes que estavam mesmo por classificar. */
+export function parseSectors(
+  raw: unknown,
+  untagged: ReadonlySet<string>
+): { ticker: string; sector: Sector }[] {
+  const output = record(raw);
+  if (!output) throw new IdeasOutputError("The model did not return an object");
+  return sectorTags(output.sectors, untagged);
+}
+
 export function parseIdeas(
   raw: unknown,
   ctx: { amount: number; leaving: ReadonlySet<string>; untagged: ReadonlySet<string> }
