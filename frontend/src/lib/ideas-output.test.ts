@@ -102,10 +102,42 @@ describe("parseIdeas: posicoes de saida", () => {
     expect(result.map((i) => i.title)).toEqual(["IBE"]);
   });
 
-  it("so o reforco e descartado, os outros tipos ficam", () => {
-    const result = parse([idea()], { leaving: new Set(["IMAEa_EQ"]) });
+  it.each(["add", "new-etf", "new-sector", "new-stock"])(
+    "descarta uma ideia %s sobre um ticker de saida",
+    (kind) => {
+      const instrument = { name: "x", ticker: "TTWO", isin: null };
+      const result = parse([idea({ kind, instrument }), idea({ title: "fica" })], {
+        leaving: new Set(["TTWO_US_EQ"]),
+      });
 
-    expect(result).toHaveLength(1);
+      expect(result.map((i) => i.title)).toEqual(["fica"]);
+    }
+  );
+
+  it.each([
+    ["TTWO.US", "TTWO_US_EQ"],
+    ["NASDAQ:TTWO", "TTWO_US_EQ"],
+    [" IBE.MC ", "IBEe_EQ"],
+  ])("reconhece %s como %s", (ticker, held) => {
+    const result = parse([add(ticker), add("MSFT")], { leaving: new Set([held]) });
+
+    expect(result.map((i) => i.title)).toEqual(["MSFT"]);
+  });
+
+  it.each([
+    ["sem instrumento", null],
+    ["sem ticker", { name: "Take-Two", ticker: null, isin: "US8740541094" }],
+    ["com um ticker sem simbolo", { name: "Take-Two", ticker: "NASDAQ:", isin: null }],
+  ])("descarta um reforco %s, que nao se pode verificar", (_, instrument) => {
+    const result = parse([idea({ kind: "add", instrument }), idea({ title: "fica" })]);
+
+    expect(result.map((i) => i.title)).toEqual(["fica"]);
+  });
+
+  it("um ETF novo sem ticker fica", () => {
+    const instrument = { name: "Um ETF", ticker: null, isin: "IE00B4K48X80" };
+
+    expect(parse([idea({ instrument })], { leaving: new Set(["TTWO_US_EQ"]) })).toHaveLength(1);
   });
 });
 

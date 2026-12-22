@@ -124,8 +124,13 @@ function fitAmounts(ideas: Idea[], amount: number): Idea[] {
   }));
 }
 
-// O modelo escreve "IBE" ou "ASML"; a app guarda "IBEe_EQ" ou "ASMLa_EQ".
-const symbol = (ticker: string) => tickerSymbol(ticker).split("_")[0].toUpperCase();
+// O modelo escreve "IBE", "IBE.MC" ou "NASDAQ:TTWO"; a app guarda "IBEe_EQ".
+// O tickerSymbol vem antes das maiusculas: e a minuscula de "ASMLa_EQ" que lhe
+// diz o que tirar.
+function symbol(ticker: string): string {
+  const local = ticker.slice(ticker.lastIndexOf(":") + 1).trim();
+  return tickerSymbol(local).toUpperCase().split(/[._]/)[0];
+}
 
 /** A posicao por classificar de que o modelo fala, so se nao houver duvida. */
 function findUntagged(ticker: string, untagged: ReadonlySet<string>): string | null {
@@ -155,13 +160,17 @@ export function parseIdeas(
   if (!output) throw new IdeasOutputError("The model did not return an object");
 
   const leaving = new Set([...ctx.leaving].map(symbol));
-  const addsToLeaving = (i: Idea) =>
-    i.kind === "add" && !!i.instrument?.ticker && leaving.has(symbol(i.instrument.ticker));
+  // O tipo e escolhido pelo modelo, por isso a regra vale para todos. Um
+  // reforco sem simbolo nao se pode verificar, e cai.
+  const allowed = (i: Idea) => {
+    const held = symbol(i.instrument?.ticker ?? "");
+    return held ? !leaving.has(held) : i.kind !== "add";
+  };
 
   const ideas = list(output.ideas)
     .map(idea)
     .filter((i) => i !== null)
-    .filter((i) => !addsToLeaving(i))
+    .filter(allowed)
     .slice(0, MAX_IDEAS);
   if (ideas.length === 0) throw new IdeasOutputError("The model returned no usable ideas");
 
