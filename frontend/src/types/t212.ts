@@ -10,6 +10,7 @@ export type Snapshot = {
 
 export type Holding = {
   ticker: string;
+  isin: string;
   name: string;
   currency: string;
   quantity: string;
@@ -40,7 +41,9 @@ export type Overview = {
 export type ChartPoint = {
   date: string;
   invested: string | null;
+  deposited: string | null;
   marketValue: string | null;
+  totalValue: string | null;
 };
 
 export type DividendItem = {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { money, qty, toHoldingRows, toOrderRows, toDividendRows, toCashFlowRows } from "./t212.map";
-import { historicalOrderSchema, parseItems } from "./t212.schemas";
+import { historicalOrderSchema, parseItems, positionSchema } from "./t212.schemas";
 
 describe("money e qty", () => {
   it("dinheiro fica com duas casas e quantidade com oito", () => {
@@ -54,6 +54,7 @@ describe("toHoldingRows", () => {
     ]);
 
     expect(row.ticker).toBe("AAPL_US_EQ");
+    expect(row.isin).toBe("US0378331005");
     expect(row.currentValue).toBe("200.50");
     expect(row.totalCost).toBe("180.25");
     expect(row.unrealizedPl).toBe("20.25");
@@ -67,6 +68,17 @@ describe("toHoldingRows", () => {
     expect(row.totalCost).toBe("200.00");
     expect(row.unrealizedPl).toBe("20.00");
     expect(row.fxImpact).toBe("0.00");
+  });
+
+  it("sem isin na resposta da corretora fica string vazia", () => {
+    const position = positionSchema.parse({
+      ...base,
+      instrument: { ticker: "AAPL_US_EQ", name: "Apple", currency: "USD" },
+    });
+
+    const [row] = toHoldingRows([position]);
+
+    expect(row.isin).toBe("");
   });
 });
 

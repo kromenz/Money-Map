@@ -10,6 +10,7 @@ vi.mock("../../db/prisma", () => ({
     $transaction: vi.fn(),
     category: { upsert: vi.fn() },
     transaction: { deleteMany: vi.fn(), createMany: vi.fn() },
+    holding: { deleteMany: vi.fn(), createMany: vi.fn() },
   },
 }));
 
@@ -21,6 +22,10 @@ const mockPrisma = prisma as unknown as {
   $transaction: ReturnType<typeof vi.fn>;
   category: { upsert: ReturnType<typeof vi.fn> };
   transaction: {
+    deleteMany: ReturnType<typeof vi.fn>;
+    createMany: ReturnType<typeof vi.fn>;
+  };
+  holding: {
     deleteMany: ReturnType<typeof vi.fn>;
     createMany: ReturnType<typeof vi.fn>;
   };
@@ -121,5 +126,31 @@ describe("prismaRepo.applyBridge", () => {
     expect(where.externalId).toEqual(
       expect.objectContaining({ in: ["t212:a", "t212:b"], startsWith: BRIDGE_PREFIX })
     );
+  });
+});
+
+describe("prismaRepo.replaceHoldings", () => {
+  it("grava o isin de cada posicao", async () => {
+    mockPrisma.$transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops));
+    mockPrisma.holding.createMany.mockResolvedValue({ count: 1 });
+
+    await prismaRepo.replaceHoldings("u1", [
+      {
+        ticker: "AAPL_US_EQ",
+        isin: "US0378331005",
+        name: "Apple",
+        currency: "USD",
+        quantity: "1.00000000",
+        averagePricePaid: "100.00000000",
+        currentPrice: "110.00000000",
+        currentValue: "110.00",
+        totalCost: "100.00",
+        unrealizedPl: "10.00",
+        fxImpact: "0.00",
+      },
+    ]);
+
+    const data = mockPrisma.holding.createMany.mock.calls[0][0].data as { isin: string }[];
+    expect(data[0].isin).toBe("US0378331005");
   });
 });

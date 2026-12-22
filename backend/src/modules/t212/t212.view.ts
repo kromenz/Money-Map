@@ -4,6 +4,7 @@ type Dec = Prisma.Decimal;
 
 export type HoldingRecord = {
   ticker: string;
+  isin: string;
   name: string;
   currency: string;
   quantity: Dec;
@@ -17,6 +18,7 @@ export type HoldingRecord = {
 
 export type HoldingView = {
   ticker: string;
+  isin: string;
   name: string;
   currency: string;
   quantity: string;
@@ -42,6 +44,7 @@ export function toHoldingViews(rows: HoldingRecord[]): HoldingView[] {
     .sort((a, b) => b.currentValue.comparedTo(a.currentValue))
     .map((r) => ({
       ticker: r.ticker,
+      isin: r.isin,
       name: r.name,
       currency: r.currency,
       quantity: r.quantity.toFixed(8),

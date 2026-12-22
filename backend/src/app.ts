@@ -8,6 +8,7 @@ import tokenRouter from "./modules/token/token.routes";
 import budgetRouter from "./modules/budget/budget.routes";
 import t212Router from "./modules/t212/t212.routes";
 import inboxRouter from "./modules/inbox/inbox.routes";
+import ideasRouter from "./modules/ideas/ideas.routes";
 import { routeNotFound } from "./middlewares/routeNotFound";
 
 export const app = express();
@@ -33,6 +34,7 @@ app.use("/token", tokenRouter);
 app.use("/budget", budgetRouter);
 app.use("/t212", t212Router);
 app.use("/inbox", inboxRouter);
+app.use("/ideas", ideasRouter);
 
 //Error handler(s)
 app.use(routeNotFound);

@@ -69,6 +69,19 @@ describe("positionSchema", () => {
   });
 });
 
+describe("textos do instrumento que a API manda a null", () => {
+  it.each(["isin", "name", "currency"] as const)(
+    "com %s:null a posicao fica, com texto vazio",
+    (field) => {
+      const item = { ...position, instrument: { ...position.instrument, [field]: null } };
+      const parsed = parseItems(positionSchema, [item]);
+
+      expect(parsed.skipped).toEqual([]);
+      expect(parsed.items[0].instrument[field]).toBe("");
+    }
+  );
+});
+
 describe("historicalOrderSchema", () => {
   const item = {
     order: {

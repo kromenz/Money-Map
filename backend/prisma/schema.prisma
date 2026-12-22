@@ -28,6 +28,8 @@ model User {
   syncStates      SyncState[]
   sheetParcels    SheetParcel[]
   inboxReceipts   InboxReceipt[]
+  holdingTags     HoldingTag[]
+  ideaReports     IdeaReport[]
 }
 
 enum AuthProvider {
@@ -254,6 +256,7 @@ model Holding {
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   ticker           String
   name             String   @default("")
+  isin             String   @default("")
   currency         String   @default("")
   quantity         Decimal  @db.Decimal(18, 8)
   averagePricePaid Decimal  @db.Decimal(18, 8)
@@ -265,6 +268,34 @@ model Holding {
   syncedAt         DateTime @default(now())
 
   @@unique([userId, ticker])
+}
+
+/// O que o utilizador diz sobre uma posicao. Vive a parte da Holding, que e
+/// reescrita inteira a cada sync e levava isto consigo.
+model HoldingTag {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticker     String
+  sector     String?
+  sectorAuto Boolean  @default(false)
+  leaving    Boolean  @default(false)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, ticker])
+}
+
+/// Cada geracao de ideias de compra: o valor a investir, o diagnostico e as ideias.
+model IdeaReport {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  amount    Decimal  @db.Decimal(12, 2)
+  diagnosis Json
+  ideas     Json
+
+  @@index([userId, createdAt])
 }
 
 /// Uma linha por dia medido. Um dia sem linha e um dia em que a app nao correu

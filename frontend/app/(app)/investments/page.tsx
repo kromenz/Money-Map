@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from "react";
 import axios from "axios";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { buttonVariants } from "@/components/ui/button";
+import { fetchTags } from "@/services/ideas.service";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { ValuesToggle } from "@/components/ValuesToggle";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,9 +15,12 @@ import { SyncControl, SyncIssues } from "@/components/t212/SyncStatus";
 import { PortfolioChart } from "@/components/t212/PortfolioChart";
 import { HoldingsTable } from "@/components/t212/HoldingsTable";
 import { DividendsPanel } from "@/components/t212/DividendsPanel";
+import { ProjectionPanel } from "@/components/t212/ProjectionPanel";
+import { RiskPanel } from "@/components/t212/RiskPanel";
 import { OrdersTable } from "@/components/t212/OrdersTable";
 import { CashFlowTable } from "@/components/t212/CashFlowTable";
 import { NotConfigured } from "@/components/t212/NotConfigured";
+import { leavingView } from "@/lib/leaving-view";
 import { t212StageLabel } from "@/lib/t212-labels";
 
 // O detalhe tecnico (mensagem crua do axios) vive so no title, nunca no
@@ -62,6 +68,11 @@ export default function InvestmentsPage() {
     // O ponto de hoje do grafico e reescrito a cada sincronizacao.
     refetchInterval: LIVE_REFRESH_MS,
   });
+
+  // A mesma chave da pagina Ideas: marcar uma posicao de saida la muda aqui o
+  // Risk checks.
+  const tags = useQuery({ queryKey: ["ideas-tags"], queryFn: fetchTags });
+  const risk = useMemo(() => leavingView(tags.data, tags.isError), [tags.data, tags.isError]);
 
   // As ordens e os dividendos so trazem o ticker; o nome e a moeda estao na
   // posicao em carteira.
@@ -150,12 +161,17 @@ export default function InvestmentsPage() {
     return (
       <div className="space-y-6">
         <PageHeader title="Investments" />
-        {/* A forma da pagina: resumo, grafico e dividendos, carteira e caixa. */}
+        {/* A forma da pagina: resumo, grafico e dividendos, projecao e risco,
+            carteira e caixa. */}
         <div className="space-y-6" aria-hidden="true">
           <Skeleton className="h-32 w-full rounded-xl" />
           <div className={COLS}>
             <Skeleton className="h-[30rem] w-full rounded-xl" />
             <Skeleton className="h-[30rem] w-full rounded-xl" />
+          </div>
+          <div className={COLS}>
+            <Skeleton className="h-[34rem] w-full rounded-xl" />
+            <Skeleton className="h-[34rem] w-full rounded-xl" />
           </div>
           <div className={COLS}>
             <Skeleton className="h-96 w-full rounded-xl" />
@@ -185,6 +201,11 @@ export default function InvestmentsPage() {
             onSync={() => sync.mutate()}
             syncing={sync.isPending}
           />
+        )}
+        {data.configured && (
+          <Link href="/ideas" className={buttonVariants({ variant: "outline" })}>
+            Ideas
+          </Link>
         )}
         <ValuesToggle />
       </PageHeader>
@@ -217,7 +238,23 @@ export default function InvestmentsPage() {
             <DividendsPanel names={names} />
           </div>
 
-          <div className={`${COLS} items-start`}>
+          {/* O passado em cima, o que pode vir e o que pesa hoje logo abaixo. */}
+          <div className={COLS}>
+            <ProjectionPanel points={chart.data ?? []} snapshot={data.snapshot} />
+            {risk.state === "pending" ? (
+              <Skeleton className="h-[34rem] w-full rounded-xl" />
+            ) : (
+              <RiskPanel
+                holdings={data.holdings}
+                snapshot={data.snapshot}
+                points={chart.data ?? []}
+                leaving={risk.leaving}
+                leavingUnknown={risk.state === "error"}
+              />
+            )}
+          </div>
+
+          <div className={COLS}>
             <HoldingsTable holdings={data.holdings} />
             <CashFlowTable />
           </div>

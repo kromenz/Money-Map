@@ -7,6 +7,7 @@ const d = (v: string) => new Prisma.Decimal(v);
 const holding = (ticker: string, currentValue: string) => ({
   ticker,
   name: ticker,
+  isin: "IE00B4L5Y983",
   currency: "EUR",
   quantity: d("1.5"),
   averagePricePaid: d("10"),
@@ -24,6 +25,12 @@ describe("toHoldingViews", () => {
     expect(view.currentValue).toBe("18.00");
     expect(view.quantity).toBe("1.50000000");
     expect(typeof view.unrealizedPl).toBe("string");
+  });
+
+  it("o isin do registo chega a vista", () => {
+    const [view] = toHoldingViews([holding("A", "18")]);
+
+    expect(view.isin).toBe("IE00B4L5Y983");
   });
 
   it("ordena por valor, do maior para o menor", () => {

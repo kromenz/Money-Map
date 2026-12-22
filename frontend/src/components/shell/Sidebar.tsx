@@ -9,6 +9,7 @@ import {
   ChartColumn,
   Columns3,
   FilePlus,
+  Lightbulb,
   RefreshCw,
   Table2,
   TrendingUp,
@@ -28,13 +29,14 @@ const NAV = [
   { href: "/years", label: "Compare years", icon: Columns3 },
   { href: "/table", label: "Full table", icon: Table2 },
   { href: "/investments", label: "Investments", icon: TrendingUp },
+  { href: "/ideas", label: "Ideas", icon: Lightbulb },
 ] as const;
 
 /**
  * A navegacao e as accoes globais, iguais em todas as paginas.
  *
  * Abaixo de md deixa de ser uma coluna e passa a uma faixa no topo que quebra
- * em linhas. Sem menu de hamburguer: sao oito entradas, cabem, e escondidas
+ * em linhas. Sem menu de hamburguer: sao nove entradas, cabem, e escondidas
  * atras de um botao deixavam de se ver.
  */
 export function Sidebar() {
