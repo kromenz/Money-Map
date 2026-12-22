@@ -48,6 +48,10 @@ never typed in by hand.
 - **Risk checks.** Flags when one position, the three largest, or a single
   foreign currency take up too much of the portfolio, and shows how much of the
   account is sitting in cash.
+- **Ideas.** Shows how the portfolio leans by currency, sector and position, and
+  on request has Claude Code research a few long-term buys, with sources, for an
+  amount you type. That request sends what you hold and its weights, never
+  quantities or values. Ideas to study, not advice.
 
 ### Everywhere
 

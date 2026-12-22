@@ -96,6 +96,21 @@ T212_BRIDGE_FROM=2026-09-01
 written into the budget. The effective cutoff is the later of it and the last
 month the spreadsheet already accounts for, so a month is never counted twice.
 
+## Ideas (optional)
+
+Generating ideas needs [Claude Code](https://code.claude.com/docs) installed and
+signed in on the same computer, with `claude` on the `PATH`. The frontend runs it
+non-interactively, with web search and page fetching as its only tools, on the
+account already signed in — no API key. Without it, only generating is
+unavailable.
+
+What is sent: each position's name, ticker, ISIN, currency, sector, weight in
+percent and whether you marked it as leaving, the diagnosis computed from those,
+and the amount to invest. Never quantities, values or the account total.
+
+A run usually takes one to two minutes, is stopped after ten, and only one runs
+at a time. Open the app at <http://localhost:3000>, or the request is refused.
+
 ## Phone inbox (optional)
 
 Entries recorded away from the computer wait, encrypted, in a small Cloudflare
