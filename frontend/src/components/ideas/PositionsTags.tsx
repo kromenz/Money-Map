@@ -19,6 +19,9 @@ import { SECTORS, type HoldingTag, type Sector } from "@/types/ideas";
 import type { Holding } from "@/types/t212";
 
 const COLLAPSED = 8;
+// A coluna do setor, a meio: a mesma largura no cabecalho e em cada linha, para
+// as etiquetas comecarem todas no mesmo sitio. Cabe "Communication Services".
+const SECTOR_COLUMN = "flex w-48 shrink-0 justify-start";
 const NONE = "none";
 const ITEMS = [
   { value: NONE, label: "No sector" },
@@ -45,15 +48,15 @@ function Row({
   const leaving = tag?.leaving ?? false;
 
   return (
-    // Uma linha por posicao: o nome e, por baixo, o setor como etiqueta que se
+    // Uma linha por posicao: o nome e, a meio, o setor como etiqueta que se
     // clica para mudar. Era uma caixa de escolha a toda a largura por posicao,
     // e setenta e tal caixas empilhadas liam-se como um formulario por preencher.
     <li className="border-b py-2 last:border-0">
       <div className="flex items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <span className="max-w-full truncate text-sm font-medium" title={name}>
-            {name}
-          </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium" title={name}>
+          {name}
+        </span>
+        <div className={SECTOR_COLUMN}>
           <Select
             items={ITEMS}
             value={tag?.sector ?? NONE}
@@ -143,7 +146,8 @@ export function PositionsTags({
       <li
         aria-hidden="true"
         className="flex items-center gap-3 border-b pb-1.5 text-xs text-muted-foreground">
-        <span className="flex-1">Position and sector</span>
+        <span className="flex-1">Position</span>
+        <span className={SECTOR_COLUMN}>Sector</span>
         <span className="w-14 text-right" title="% of today's portfolio">
           Today
         </span>
