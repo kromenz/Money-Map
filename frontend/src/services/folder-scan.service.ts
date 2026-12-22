@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/app-fetch";
 import type { FolderScanResponse } from "../types/folder-scan";
 
 /**
@@ -6,7 +7,7 @@ import type { FolderScanResponse } from "../types/folder-scan";
  * aqui nao serve.
  */
 export async function scanFolder(force: boolean): Promise<FolderScanResponse> {
-  const res = await fetch("/api/folder-scan", {
+  const res = await appFetch("/api/folder-scan", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ force }),

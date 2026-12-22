@@ -1,4 +1,6 @@
 import axios, { AxiosError, AxiosRequestConfig } from "axios";
+import { demoAdapter } from "../demo/axios-adapter";
+import { goesToDemo, isDemoMode } from "../demo/mode";
 
 const baseURL = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000";
 const api = axios.create({ baseURL, withCredentials: true });
@@ -19,6 +21,14 @@ function processQueue(error?: any) {
   });
   failedQueue = [];
 }
+
+// Em modo de demonstracao os pedidos de dados nao saem do browser: quem
+// responde e o servidor de demonstracao. So a sessao (/auth/...) continua a ir
+// a API. O rawClient nao leva isto de proposito -- so faz o /auth/refresh.
+api.interceptors.request.use((config) => {
+  if (goesToDemo(config.url, isDemoMode())) config.adapter = demoAdapter();
+  return config;
+});
 
 api.interceptors.response.use(
   (res) => res,
