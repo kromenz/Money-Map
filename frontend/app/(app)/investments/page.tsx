@@ -20,6 +20,7 @@ import { RiskPanel } from "@/components/t212/RiskPanel";
 import { OrdersTable } from "@/components/t212/OrdersTable";
 import { CashFlowTable } from "@/components/t212/CashFlowTable";
 import { NotConfigured } from "@/components/t212/NotConfigured";
+import { leavingView } from "@/lib/leaving-view";
 import { t212StageLabel } from "@/lib/t212-labels";
 
 // O detalhe tecnico (mensagem crua do axios) vive so no title, nunca no
@@ -71,10 +72,7 @@ export default function InvestmentsPage() {
   // A mesma chave da pagina Ideas: marcar uma posicao de saida la muda aqui o
   // Risk checks.
   const tags = useQuery({ queryKey: ["ideas-tags"], queryFn: fetchTags });
-  const leaving = useMemo(
-    () => new Set((tags.data ?? []).filter((t) => t.leaving).map((t) => t.ticker)),
-    [tags.data]
-  );
+  const risk = useMemo(() => leavingView(tags.data, tags.isError), [tags.data, tags.isError]);
 
   // As ordens e os dividendos so trazem o ticker; o nome e a moeda estao na
   // posicao em carteira.
@@ -243,12 +241,17 @@ export default function InvestmentsPage() {
           {/* O passado em cima, o que pode vir e o que pesa hoje logo abaixo. */}
           <div className={COLS}>
             <ProjectionPanel points={chart.data ?? []} snapshot={data.snapshot} />
-            <RiskPanel
-              holdings={data.holdings}
-              snapshot={data.snapshot}
-              points={chart.data ?? []}
-              leaving={leaving}
-            />
+            {risk.state === "pending" ? (
+              <Skeleton className="h-[34rem] w-full rounded-xl" />
+            ) : (
+              <RiskPanel
+                holdings={data.holdings}
+                snapshot={data.snapshot}
+                points={chart.data ?? []}
+                leaving={risk.leaving}
+                leavingUnknown={risk.state === "error"}
+              />
+            )}
           </div>
 
           <div className={COLS}>

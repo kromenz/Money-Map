@@ -117,12 +117,15 @@ export function RiskPanel({
   snapshot,
   points,
   leaving,
+  leavingUnknown = false,
 }: {
   holdings: Holding[];
   snapshot: Snapshot | null;
   points: ChartPoint[];
   /** Os tickers marcados como de saida: ficam fora dos pesos. */
   leaving: ReadonlySet<string>;
+  /** As marcas nao carregaram: as contas levam tudo, e o cartao diz. */
+  leavingUnknown?: boolean;
 }) {
   const hidden = useHiddenValues();
   const today = localIsoDate();
@@ -166,6 +169,12 @@ export function RiskPanel({
 
   return (
     <Panel title="Risk checks" actions={status}>
+      {leavingUnknown && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not load which positions are leaving. These checks count every position.
+        </p>
+      )}
+
       {report.largest ? (
         <div className="flex flex-col gap-6">
           <Meter
