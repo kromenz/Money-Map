@@ -63,7 +63,10 @@ export function InvestmentsOverview() {
   return (
     <Link
       href="/investments"
-      className="group block rounded-xl border bg-card p-5 outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
+      // flex-1: e o ultimo cartao da coluna da direita e estica ate ao fundo da
+      // da esquerda. Sem isto a coluna acabava mais cedo e ficava um buraco por
+      // baixo -- as duas colunas de uma fila acabam sempre a mesma altura.
+      className="group flex flex-1 flex-col rounded-xl border bg-card p-5 outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
       <div className="flex items-baseline justify-between">
         <h2 className="text-base font-semibold">Investments</h2>
         <span className="text-sm text-muted-foreground group-hover:text-foreground">
@@ -102,7 +105,8 @@ export function InvestmentsOverview() {
       </div>
 
       {spark.length > 0 && (
-        <ChartContainer config={config} className="mt-3 h-24 w-full">
+        // O grafico fica com o espaco que sobrar, nunca menos do que tinha.
+        <ChartContainer config={config} className="mt-3 aspect-auto min-h-24 w-full flex-1 basis-0">
           <AreaChart data={spark} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="spark-market" x1="0" y1="0" x2="0" y2="1">

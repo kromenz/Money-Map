@@ -253,10 +253,9 @@ export default function IdeasPage() {
             </p>
           )}
 
-          {/* items-start: cada cartao fica com a altura do que tem. Esticados a
-              mesma altura, o mais curto ficava com meio ecra vazio. O relatorio
-              vem por baixo, a toda a largura. */}
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          {/* A mesma grelha da pagina Investments: os dois cartoes da fila ficam
+              a mesma altura. O relatorio vem por baixo, a toda a largura. */}
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <DiagnosisPanel diagnosis={live} />
             {/* Mudar as marcas a meio deixava o diagnostico guardado diferente do
                 pedido com que as ideias foram escritas. */}
