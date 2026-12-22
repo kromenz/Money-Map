@@ -253,11 +253,19 @@ export default function IdeasPage() {
             </p>
           )}
 
-          {/* As posicoes ao lado e o resto em coluna: o diagnostico e curto, e
-              numa grelha de duas filas ficava com meio ecra vazio. */}
+          {/* items-start: cada cartao fica com a altura do que tem. Esticados a
+              mesma altura, o mais curto ficava com meio ecra vazio. O relatorio
+              vem por baixo, a toda a largura. */}
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <div className="flex min-w-0 flex-col gap-6">
-              <DiagnosisPanel diagnosis={live} />
+            <DiagnosisPanel diagnosis={live} />
+            {/* Mudar as marcas a meio deixava o diagnostico guardado diferente do
+                pedido com que as ideias foram escritas. */}
+            <PositionsTags
+              holdings={overview.data.holdings}
+              tags={tags.data}
+              disabled={generate.isPending || classify.isPending}
+            />
+          </div>
 
           {reports.isError && (
             <p className="text-sm text-destructive">Could not load the earlier reports.</p>
@@ -317,16 +325,6 @@ export default function IdeasPage() {
               setPicked(id);
             }}
           />
-            </div>
-
-            {/* Mudar as marcas a meio deixava o diagnostico guardado diferente do
-                pedido com que as ideias foram escritas. */}
-            <PositionsTags
-              holdings={overview.data.holdings}
-              tags={tags.data}
-              disabled={generate.isPending || classify.isPending}
-            />
-          </div>
         </>
       )}
 
