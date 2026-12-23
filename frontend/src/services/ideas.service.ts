@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/app-fetch";
 import api from "../lib/api";
 import type { Diagnosis, HoldingTag, Idea, IdeaReport, Sector } from "../types/ideas";
 
@@ -52,7 +53,7 @@ export async function saveReport(body: {
 // backend.
 async function postToFrontend<T>(path: string, body: object, signal: AbortSignal): Promise<T> {
   const post = () =>
-    fetch(path, {
+    appFetch(path, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

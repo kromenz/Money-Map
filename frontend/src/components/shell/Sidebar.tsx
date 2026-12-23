@@ -14,6 +14,7 @@ import {
   Table2,
   TrendingUp,
 } from "lucide-react";
+import { DemoToggle } from "@/components/DemoMode";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ValuesToggle } from "@/components/ValuesToggle";
 import { useBudgetSync } from "@/context/BudgetSyncContext";
@@ -113,6 +114,7 @@ export function Sidebar() {
             {created}
           </p>
         )}
+        <DemoToggle />
         <ValuesToggle withLabel />
         <ThemeToggle withLabel />
       </div>

@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/app-fetch";
 import type { RemainingResponse } from "../types/remaining";
 
 /**
@@ -5,7 +6,7 @@ import type { RemainingResponse } from "../types/remaining";
  * folha. Pelo mesmo motivo do folder-scan.service, nao usa o cliente axios.
  */
 export async function fetchRemaining(year: number): Promise<RemainingResponse> {
-  const res = await fetch(`/api/budget/remaining?year=${year}`);
+  const res = await appFetch(`/api/budget/remaining?year=${year}`);
   if (!res.ok) throw new Error(`Remaining balance failed (${res.status})`);
   return (await res.json()) as RemainingResponse;
 }
