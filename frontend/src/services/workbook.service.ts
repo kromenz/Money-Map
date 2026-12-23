@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/app-fetch";
 import type { NextYearResponse } from "../types/workbook";
 
 /**
@@ -5,7 +6,7 @@ import type { NextYearResponse } from "../types/workbook";
  * cliente axios pela mesma razao do expense.service: isto nao vai a API.
  */
 export async function createNextYearWorkbook(year: number): Promise<NextYearResponse> {
-  const res = await fetch("/api/workbook/next-year", {
+  const res = await appFetch("/api/workbook/next-year", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ year }),

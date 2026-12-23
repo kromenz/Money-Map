@@ -11,6 +11,10 @@ on my own computer. The one exception is the Ideas page, which, only when I ask,
 sends what I hold, its weights in percent and the amount to invest to Claude
 (Anthropic) through Claude Code, never quantities, values or the account total.
 
+![The month at a glance: what is left to spend, where it went, and the portfolio](docs/screenshots/this-month.jpg)
+
+Every screenshot here was taken in demo mode. The numbers are made up.
+
 ## The idea
 
 **The spreadsheet stays the source of truth.** MoneyMap is a front end for it,
@@ -28,39 +32,74 @@ never typed in by hand.
 
 ### Budget
 
-- **See the month at a glance.** What is left to spend, what came in, what was
-  spent and saved, and how that compares with a normal month.
-- **Record an entry without opening Excel.** Income, savings or an expense,
-  with a date and an optional note saying what it was.
-- **Look inside any number.** Each cell opens into the individual purchases
-  that add up to it.
-- **Read the whole year.** Cashflow month by month, running totals, where the
-  money went by group, and what stands out.
-- **Compare years** side by side, and start the workbook for a new year from
-  the previous one.
+**See the month at a glance.** What is left to spend, what came in, what was
+spent and saved, and how that compares with a normal month. It is the first
+screenshot on this page.
+
+**Record an entry without opening Excel.** Income, savings or an expense, with
+a date and an optional note saying what it was. It is written into the right
+cell of the spreadsheet.
+
+![The entry form: amount, category, a note and the date](docs/screenshots/add-entry.jpg)
+
+**Look inside any number.** Each category opens into the individual purchases
+that add up to it, grouped by their note.
+
+![What was bought this month, by category, with the purchases inside one of them](docs/screenshots/purchases.jpg)
+
+**Read the whole year.** Cashflow month by month, how much was saved, and where
+the money went by group.
+
+![The year: saved so far, month by month, and where the money went](docs/screenshots/year.jpg)
+
+**See every cell, as in the spreadsheet.** The full table has the same rows and
+months as the workbook, with the totals.
+
+![The full table: every category by month, with section totals](docs/screenshots/full-table.jpg)
+
+**Compare years** side by side, and start the workbook for a new year from the
+previous one.
 
 ### Investments
 
-- **Portfolio over time.** Account value against what was deposited, so growth
-  and new money are never confused.
-- **Holdings, orders, dividends and cash movements**, each in its own view.
-- **Projection.** Three scenarios for where the account could be in 5 to 30
-  years, at rates you choose and with what you put in every month. A scenario,
-  not a forecast.
-- **Risk checks.** Flags when one position, the three largest, or a single
-  foreign currency take up too much of the portfolio, and shows how much of the
-  account is sitting in cash.
-- **Ideas.** Shows how the portfolio leans by currency, sector and position, and
-  on request has Claude Code research a few long-term buys, with sources, for an
-  amount you type. That request sends what you hold and its weights, never
-  quantities or values. Ideas to study, not advice.
+**Portfolio over time.** Account value against what was deposited, so growth
+and new money are never confused. Dividends sit next to it, month by month.
+
+![Investments: the account total, the portfolio over time and the dividends](docs/screenshots/investments.jpg)
+
+**Holdings, orders, dividends and cash movements**, each in its own view.
+
+![Holdings with price, value, gain and weight, next to the cash movements](docs/screenshots/holdings.jpg)
+
+**Projection and risk checks.** Three scenarios for where the account could be
+in 5 to 30 years, at rates you choose and with what you put in every month: a
+scenario, not a forecast. The risk checks flag when one position, the three
+largest, or a single foreign currency take up too much of the portfolio, and
+show how much of the account is sitting in cash.
+
+![The projection with its three scenarios, and the risk checks](docs/screenshots/projection-risk.jpg)
+
+**Ideas.** Shows how the portfolio leans by currency, sector and position, and
+on request has Claude Code research a few long-term buys, with sources, for an
+amount you type. That request sends what you hold and its weights, never
+quantities or values. Ideas to study, not advice.
+
+![Ideas: how the portfolio leans, the sector of each position, and a report with sources](docs/screenshots/ideas.jpg)
 
 ### Everywhere
 
-- **Hide the amounts** and leave only the percentages, for when someone is
-  looking over your shoulder.
-- **Nothing is lost if Excel has the file open.** The entry waits and is
-  written the next time the file is free.
+**Hide the amounts** and leave only the percentages, for when someone is
+looking over your shoulder.
+
+![The month with the amounts hidden: only percentages are left](docs/screenshots/hidden-amounts.jpg)
+
+**Demo mode.** One button swaps every page to a made-up budget and portfolio,
+so you can show the app to someone without showing your money. While it is on,
+no data request leaves the browser and nothing is written to the spreadsheet; a
+banner says the numbers are not real.
+
+**Nothing is lost if Excel has the file open.** The entry waits and is written
+the next time the file is free.
 
 ## What it is not
 

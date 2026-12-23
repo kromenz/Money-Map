@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/app-fetch";
 import type { BridgeFlushResponse } from "@/types/bridge";
 
 /**
@@ -7,7 +8,7 @@ import type { BridgeFlushResponse } from "@/types/bridge";
  * Rota do Next e nao do backend: a pasta do orcamento so existe deste lado.
  */
 export async function flushBridge(): Promise<BridgeFlushResponse> {
-  const res = await fetch("/api/bridge/flush", {
+  const res = await appFetch("/api/bridge/flush", {
     method: "POST",
     credentials: "include",
   });
