@@ -34,9 +34,14 @@ describe("pendingBodySchema", () => {
     ).toBe(false);
   });
 
-  it("recusa um valor de zero ou negativo", () => {
+  it("recusa um valor de zero", () => {
     expect(pendingBodySchema.safeParse({ ...valid, amount: "0" }).success).toBe(false);
-    expect(pendingBodySchema.safeParse({ ...valid, amount: "-5" }).success).toBe(false);
+    expect(pendingBodySchema.safeParse({ ...valid, amount: "-0.00" }).success).toBe(false);
+  });
+
+  it("aceita um valor negativo: ha linhas da folha que sao descontos", () => {
+    // A Social Security e o IRS vivem em Income com valor negativo.
+    expect(pendingBodySchema.safeParse({ ...valid, amount: "-148.23" }).success).toBe(true);
   });
 
   it("recusa um valor que nao e um numero", () => {

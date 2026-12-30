@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { applyExpenses, MultiSheetError } from "@/lib/xlsx-package";
+import { applyExpenses, MultiSheetError, TypedCellError } from "@/lib/xlsx-package";
 import { SheetTargetError } from "@/lib/sheet-locate";
 import {
   budgetFolder,
@@ -33,9 +33,12 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json().catch(() => null)) as Body | null;
-  // Duas casas: dinheiro. Arredonda-se antes de validar > 0, nao depois --
+  // Duas casas: dinheiro. Arredonda-se antes de recusar o zero, nao depois --
   // 0.004 passava as duas verificacoes com a ordem trocada e o "+0" ficava
   // escrito na formula da folha para sempre.
+  //
+  // Negativo vale: ha linhas da folha que sao descontos (a Social Security e o
+  // IRS vivem em Income com valor negativo), e lancar la e subtrair.
   const amount = body ? Number(Number(body.amount).toFixed(2)) : NaN;
   if (
     !body ||
@@ -46,7 +49,9 @@ export async function POST(request: Request) {
     !isEntryDate(body.date, body.year, body.month) ||
     typeof body.name !== "string" ||
     body.name === "" ||
-    !(amount > 0)
+    // O NaN e o -0 (de um -0.004 arredondado) caem os dois aqui.
+    !Number.isFinite(amount) ||
+    amount === 0
   ) {
     return bad("that expense is not valid");
   }
@@ -123,6 +128,11 @@ export async function POST(request: Request) {
       if (err instanceof MultiSheetError) {
         return bad("the budget workbook must have exactly one sheet");
       }
+      // A celula do mes tem um valor escrito a mao por cima do SUMIFS. A
+      // mensagem do erro diz que celula e e o que fazer, e nao traz caminho
+      // nenhum. Sem este ramo caia no "no readable sheet" la em baixo, que
+      // mandava procurar um ficheiro que existe e abre bem.
+      if (err instanceof TypedCellError) return bad(err.message);
       // O erro do fs traz o caminho absoluto embutido na mensagem. Nao pode
       // chegar ao browser -- a mesma regra que o folder-scan ja segue.
       return bad(`there is no readable sheet for ${body.year} in the budget folder`);

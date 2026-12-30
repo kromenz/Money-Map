@@ -210,6 +210,24 @@ describe("applyEdits, etiquetas dentro da formula", () => {
     `<c r="C26" s="37"><f>${f}</f><v>${v}</v></c>` +
     `</row></sheetData></worksheet>`;
 
+  // Ha linhas da folha que sao descontos: a Social Security e o IRS vivem em
+  // Income com valor negativo. Um lancamento nessas linhas subtrai.
+  it("um valor negativo escreve-se como subtracao, e nao como +-", () => {
+    const out = applyEdits(cell("-148.23", "-148.23"), [
+      { ref: "C26", delta: -37.01, mode: "formula", note: "Dezembro" },
+    ]);
+    expect(out).toContain(`<f>-148.23-37.01+N("Dezembro")</f>`);
+    expect(out).toContain("<v>-185.24</v>");
+  });
+
+  it("um valor negativo numa celula vazia comeca a formula pelo sinal", () => {
+    const out = applyEdits(
+      `<worksheet><sheetData><row r="26" spans="1:16"><c r="C26" s="37"/></row></sheetData></worksheet>`,
+      [{ ref: "C26", delta: -148.23, mode: "formula" }]
+    );
+    expect(out).toContain(`<c r="C26" s="37"><f>-148.23</f><v>-148.23</v></c>`);
+  });
+
   it("a etiqueta vem logo a seguir ao valor que descreve", () => {
     // Le-se "valor, e o que ele foi". No fim da formula, com varias parcelas,
     // deixava de se saber a qual e que pertencia.
