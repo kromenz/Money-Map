@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { applyExpenses, MultiSheetError } from "@/lib/xlsx-package";
+import { applyExpenses, MultiSheetError, TypedCellError } from "@/lib/xlsx-package";
 import { SheetTargetError } from "@/lib/sheet-locate";
 import {
   budgetFolder,
@@ -128,6 +128,11 @@ export async function POST(request: Request) {
       if (err instanceof MultiSheetError) {
         return bad("the budget workbook must have exactly one sheet");
       }
+      // A celula do mes tem um valor escrito a mao por cima do SUMIFS. A
+      // mensagem do erro diz que celula e e o que fazer, e nao traz caminho
+      // nenhum. Sem este ramo caia no "no readable sheet" la em baixo, que
+      // mandava procurar um ficheiro que existe e abre bem.
+      if (err instanceof TypedCellError) return bad(err.message);
       // O erro do fs traz o caminho absoluto embutido na mensagem. Nao pode
       // chegar ao browser -- a mesma regra que o folder-scan ja segue.
       return bad(`there is no readable sheet for ${body.year} in the budget folder`);
