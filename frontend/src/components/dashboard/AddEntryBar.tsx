@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { readEntryAmount } from "@/lib/entry-amount";
+import { isDeductionRow, readEntryAmount, signedEntryAmount } from "@/lib/entry-amount";
 import { entryDateFor, isoToLocalDate, monthOfIso } from "@/lib/excel-date";
 import { formatEur, monthYearLabel } from "@/lib/format";
 import { groupCategories } from "@/lib/category-groups";
@@ -143,8 +143,15 @@ export function AddEntryBar({
 
   // Negativo vale -- a Social Security e o IRS sao linhas de Income que
   // descontam. As regras todas moram no readEntryAmount.
-  const { value, valid: validAmount, tooManyDecimals } = readEntryAmount(amount);
+  const { value: typed, valid: validAmount, tooManyDecimals } = readEntryAmount(amount);
   const ready = categoryId !== null && validAmount && !busy;
+
+  // Numa linha que desconta o sinal poe-o a app: escreve-se "154" e grava-se
+  // -154. O aviso por baixo do campo diz que isso vai acontecer -- um sinal
+  // trocado em silencio so se descobria depois, na folha.
+  const chosen = categories.find((c) => c.categoryId === categoryId);
+  const deduction = chosen !== undefined && isDeductionRow(chosen);
+  const value = signedEntryAmount(typed, deduction);
 
   // Mudar de seccao larga a categoria escolhida. Sem isto ficava um id da
   // seccao anterior em vigor: o `categories.find` la em baixo devolvia
@@ -322,6 +329,14 @@ export function AddEntryBar({
         {tooManyDecimals && (
           <p id={`${amountId}-error`} className="text-xs text-destructive">
             Use at most two decimal places
+          </p>
+        )}
+        {deduction && (
+          <p className="text-xs text-muted-foreground">
+            {chosen.name} is a deduction
+            {validAmount
+              ? `: this will be written as ${formatEur(value, hidden)}`
+              : ", so the amount will be subtracted"}
           </p>
         )}
       </div>
