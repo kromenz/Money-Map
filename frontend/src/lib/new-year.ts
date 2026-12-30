@@ -872,7 +872,7 @@ export function buildNextYearWorkbook(source: Uint8Array): { bytes: Uint8Array; 
 // --- Para o ecra --------------------------------------------------------------
 
 /**
- * O ano a oferecer no botao "Create <year> workbook": o seguinte ao de
+ * O ano a oferecer no botao "New <year> workbook": o seguinte ao de
  * `today`, a partir de 1 de dezembro e so se ainda nao tiver livro.
  */
 export function showCreateNextYear(today: string, years: number[]): number | null {

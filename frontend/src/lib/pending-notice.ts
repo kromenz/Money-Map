@@ -26,7 +26,7 @@ const NO_WORKBOOK = /^there is no sheet for (\d{4}) in the budget folder$/;
 
 /**
  * Os anos com entradas paradas porque nao tem livro: para cada um, o aviso
- * oferece "Create <ano> workbook". Sem repetidos, por ordem.
+ * oferece "New <ano> workbook". Sem repetidos, por ordem.
  */
 export function missingWorkbookYears(failures: { year: number; reason: string }[]): number[] {
   const years = failures.filter((f) => NO_WORKBOOK.test(f.reason)).map((f) => f.year);
