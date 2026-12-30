@@ -33,11 +33,12 @@ describe("inboxEntrySchema", () => {
     expect(inboxEntrySchema.safeParse(entry({ date: "2101-01-01" })).success).toBe(false);
   });
 
-  it("o valor e decimal com ponto e no maximo 2 casas, maior que zero", () => {
-    for (const amount of ["2,50", "2.505", "-1", "0", "0.00", "abc", "1e3", " 2.50"]) {
+  it("o valor e decimal com ponto e no maximo 2 casas, diferente de zero", () => {
+    for (const amount of ["2,50", "2.505", "0", "0.00", "-0", "-0.00", "--1", "abc", "1e3", " 2.50"]) {
       expect(inboxEntrySchema.safeParse(entry({ amount })).success, amount).toBe(false);
     }
-    for (const amount of ["2", "2.5", "2.50", "1234.99"]) {
+    // Negativo vale: a Social Security e o IRS sao linhas de Income que descontam.
+    for (const amount of ["2", "2.5", "2.50", "1234.99", "-1", "-148.23"]) {
       expect(inboxEntrySchema.safeParse(entry({ amount })).success, amount).toBe(true);
     }
   });

@@ -26,10 +26,12 @@ export const pendingBodySchema = z
     group: z.string(),
     name: z.string().min(1),
     // Dinheiro viaja em string para nao passar por um float pelo caminho.
+    // Negativo vale: ha linhas da folha que sao descontos (a Social Security e
+    // o IRS vivem em Income com valor negativo). So o zero se recusa.
     amount: z
       .string()
-      .refine((v) => Number.isFinite(Number(v)) && Number(v) > 0, {
-        message: "amount tem de ser um numero positivo",
+      .refine((v) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) !== 0, {
+        message: "amount tem de ser um numero diferente de zero",
       }),
     // Vai parar a uma formula do Excel, que tem um limite de 8192 caracteres --
     // uma etiqueta enorme comia o espaco das compras seguintes na mesma celula.

@@ -184,10 +184,14 @@ function editFormulaCell(cell: string, delta: number, note?: string): string {
   // a que pertence quando a celula tem varias parcelas.
   const parcel = note ? `${delta}+${quoteNote(note)}` : String(delta);
 
+  // Um valor negativo ja traz o seu sinal: junta-se como subtracao ("a-5") e
+  // nao como "a+-5", que o Excel aceita mas ninguem escreve a mao.
+  const join = delta < 0 ? "" : "+";
+
   const body = formula
-    ? `${formula[1]}+${parcel}`
+    ? `${formula[1]}${join}${parcel}`
     : hasValue
-      ? `${String(clean(current))}+${parcel}`
+      ? `${String(clean(current))}${join}${parcel}`
       : parcel;
 
   // O valor em cache ignora a etiqueta de proposito: N() de texto vale zero,

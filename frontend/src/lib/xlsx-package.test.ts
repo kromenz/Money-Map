@@ -683,6 +683,19 @@ describe("table mode", () => {
     }
   });
 
+  it("um valor negativo faz uma linha negativa, e a cache desce", async () => {
+    // Um desconto (a Social Security, o IRS) ou um reembolso: a linha leva o
+    // sinal e o SUMIFS da grelha soma-a como esta.
+    const file = await buildTransactionsBook();
+    const before = await load(file);
+    const after = await load(await applyExpenses(file, [groceriesDec(-37.01, "Reembolso")]));
+
+    expect(after.getWorksheet("Transactions").getCell(`F${newRow}`).value).toBe(-37.01);
+    for (const r of [TX_ROWS.Groceries, TX_ROWS["Total Daily Living"], TX_ROWS.expensesTotal]) {
+      expect(cached(after, N(r)) - cached(before, N(r))).toBeCloseTo(-37.01, 6);
+    }
+  });
+
   it("uma celula escrita a mao lanca TypedCellError e nao escreve nada", async () => {
     const file = await buildTransactionsBook({ typedCells: { M41: 450 } });
     const err = await applyExpenses(file, [
