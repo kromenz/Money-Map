@@ -109,6 +109,15 @@ describe("parseParcels", () => {
     expect(parseParcels('=3.74-N("a")')).toEqual([]);
   });
 
+  it("le a subtracao que a barra escreve numa linha de desconto", () => {
+    // A Social Security vive em Income com valor negativo, e a barra anexa
+    // "-37.01" em vez de "+-37.01".
+    expect(parseParcels('=-148.23-37.01+N("Dezembro")')).toEqual([
+      { value: -148.23, note: null },
+      { value: -37.01, note: "Dezembro" },
+    ]);
+  });
+
   it("um unico valor tambem e uma parcela", () => {
     expect(parseParcels("=650")).toEqual([{ value: 650, note: null }]);
   });

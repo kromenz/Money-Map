@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { readEntryAmount } from "@/lib/entry-amount";
 import { entryDateFor, isoToLocalDate, monthOfIso } from "@/lib/excel-date";
 import { formatEur, monthYearLabel } from "@/lib/format";
 import { groupCategories } from "@/lib/category-groups";
@@ -140,13 +141,10 @@ export function AddEntryBar({
   const suggestions = suggestNotes(knownNotes ?? [], note);
   const showSuggestions = notesOpen && suggestions.length > 0;
 
-  const normalizedAmount = amount.replace(",", ".");
-  const value = Number(normalizedAmount);
-  // Mais de duas casas decimais: a rota arredonda antes de escrever, mas
-  // arredondar em silencio aqui deixava o utilizador sem saber que o valor
-  // digitado nao e o que vai ficar na folha. Recusa-se em vez de arredondar.
-  const tooManyDecimals = /\.\d{3,}/.test(normalizedAmount);
-  const ready = categoryId !== null && value > 0 && !tooManyDecimals && !busy;
+  // Negativo vale -- a Social Security e o IRS sao linhas de Income que
+  // descontam. As regras todas moram no readEntryAmount.
+  const { value, valid: validAmount, tooManyDecimals } = readEntryAmount(amount);
+  const ready = categoryId !== null && validAmount && !busy;
 
   // Mudar de seccao larga a categoria escolhida. Sem isto ficava um id da
   // seccao anterior em vigor: o `categories.find` la em baixo devolvia
@@ -195,7 +193,7 @@ export function AddEntryBar({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const category = categories.find((c) => c.categoryId === categoryId);
-    if (!category || !(value > 0) || tooManyDecimals) return;
+    if (!category || !validAmount) return;
 
     setBusy(true);
     setError(null);

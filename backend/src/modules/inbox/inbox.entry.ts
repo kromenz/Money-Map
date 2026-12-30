@@ -35,10 +35,12 @@ export const inboxEntrySchema = z.object({
   name: text(200).min(1),
   // No maximo 10 digitos inteiros: e o que cabe no Decimal(12,2) da
   // PendingExpense. Mais do que isso passava aqui e rebentava na base.
+  // Negativo vale: ha linhas da folha que sao descontos (a Social Security e o
+  // IRS vivem em Income com valor negativo). So o zero se recusa.
   amount: z
     .string()
-    .regex(/^\d{1,10}(\.\d{1,2})?$/, { message: "valor com formato invalido" })
-    .refine((v) => Number(v) > 0, { message: "valor tem de ser positivo" }),
+    .regex(/^-?\d{1,10}(\.\d{1,2})?$/, { message: "valor com formato invalido" })
+    .refine((v) => Number(v) !== 0, { message: "valor nao pode ser zero" }),
   note: text(60).trim().optional(),
   createdAt: z.string(),
 });
