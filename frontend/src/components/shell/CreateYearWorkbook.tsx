@@ -8,7 +8,7 @@ import { nextYearCreatedMessage } from "@/lib/new-year";
 import { createNextYearWorkbook } from "@/services/workbook.service";
 
 /**
- * O botao "Create <ano> workbook", comum a barra lateral e ao aviso da fila.
+ * O botao "New <ano> workbook", comum a barra lateral e ao aviso da fila.
  *
  * Ao criar, devolve ao pai o aviso de sucesso: e o pai que o guarda, porque o
  * botao deixa de fazer sentido (e desaparece) assim que o ano novo aparece na
@@ -60,7 +60,9 @@ export function CreateYearWorkbookButton({
     <>
       <button type="button" onClick={() => void create()} disabled={busy} className={className}>
         {icon}
-        {busy ? "Creating…" : `Create ${year} workbook`}
+        {/* "New" e nao "Create": com o verbo comprido o texto nao cabia numa
+            linha da barra lateral e partia em duas. */}
+        {busy ? "Creating…" : `New ${year} workbook`}
       </button>
       {error !== null && <p className="px-3 text-xs text-destructive">{error}</p>}
     </>
