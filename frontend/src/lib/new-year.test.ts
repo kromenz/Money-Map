@@ -212,6 +212,32 @@ describe("buildNextYearWorkbook", () => {
     expect(formulaOf(grid, `D${rem}`)).toBe(`D45-D50-D57+C${rem}`);
   });
 
+  it("the income totals repeat the last month's pattern too", async () => {
+    // Como a folha de 2026: so os ultimos meses somam Dividends e Interest no
+    // total. Os primeiros sao uma formula partilhada que os deixa de fora.
+    const source = await buildTransactionsBook();
+    const files = unzipSync(source);
+    const gridPath = resolveWorkbookParts(files).grid.path;
+    const row = TX_ROWS.incomeTotal;
+    let xml = decode(files[gridPath]);
+    for (const col of MONTH_COLS.slice(0, 9)) {
+      const f =
+        col === "C" ? `<f t="shared" ref="C${row}:K${row}" si="77">SUM(C40:C41)</f>` : `<f t="shared" si="77"/>`;
+      xml = xml.replace(new RegExp(`(<c r="${col}${row}"[^>]*>)<f>[^<]*</f>`), (_, open) => `${open}${f}`);
+    }
+    expect(xml).toContain(`<f t="shared" si="77"/>`);
+    files[gridPath] = encode(xml);
+
+    const out = unzipSync(buildNextYearWorkbook(zipSync(files)).bytes);
+    const grid = decode(out[gridPath]);
+    for (const col of MONTH_COLS) {
+      expect(formulaOf(grid, `${col}${row}`)).toBe(`SUM(${col}40:${col}43)`);
+      expect(cacheOf(grid, `${col}${row}`)).toBe("0");
+    }
+    expect(cellXml(grid, `D${row}`)).not.toMatch(/t="shared"/);
+    expect(formulaOf(grid, `O${row}`)).toBe(formulaOf(decode(files[gridPath]), `O${row}`));
+  });
+
   it("ExcelJS reads the result and Chart Data is untouched", async () => {
     const wb = await load(r.bytes);
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Personal Budget", "Transactions", "Chart Data"]);
@@ -375,5 +401,18 @@ describe("showCreateNextYear", () => {
 
   it("not when the next year already exists", () => {
     expect(showCreateNextYear("2026-12-15", [2026, 2027])).toBeNull();
+  });
+
+  it("still offers the year after New Year if it was never created", () => {
+    expect(showCreateNextYear("2027-01-02", [2025, 2026])).toBe(2027);
+    expect(showCreateNextYear("2027-06-10", [2025, 2026])).toBe(2027);
+  });
+
+  it("not once the current year exists, outside December", () => {
+    expect(showCreateNextYear("2027-01-02", [2026, 2027])).toBeNull();
+  });
+
+  it("not the current year when there is no earlier one to start from", () => {
+    expect(showCreateNextYear("2027-01-02", [])).toBeNull();
   });
 });

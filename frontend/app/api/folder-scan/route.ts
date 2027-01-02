@@ -107,6 +107,7 @@ async function scan(folder: string, cookie: string): Promise<FolderScanResult> {
       failed: [
         { file: FOLDER_LABEL, year: null, reason: "the configured folder could not be read" },
       ],
+      workbooks: null,
     };
   }
 
@@ -131,7 +132,14 @@ async function scan(folder: string, cookie: string): Promise<FolderScanResult> {
     }
   }
 
-  return { imported, failed };
+  // O mesmo criterio de nome do sheetPath: e o ficheiro que a criacao do ano
+  // novo recusaria escrever por cima.
+  const workbooks = names
+    .map((n) => /^(\d{4})\.xlsx$/i.exec(n))
+    .filter((m): m is RegExpExecArray => m !== null)
+    .map((m) => Number(m[1]));
+
+  return { imported, failed, workbooks };
 }
 
 export async function POST(request: Request) {
@@ -189,6 +197,7 @@ export async function POST(request: Request) {
         fromCache: false,
         imported: [],
         failed: [{ file: FOLDER_LABEL, year: null, reason: "the API could not be reached" }],
+        workbooks: null,
       };
       return NextResponse.json(response);
     }
@@ -199,6 +208,7 @@ export async function POST(request: Request) {
       failed: [
         { file: FOLDER_LABEL, year: null, reason: "the configured folder could not be read" },
       ],
+      workbooks: null,
     };
     return NextResponse.json(response);
   } finally {
