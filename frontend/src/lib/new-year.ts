@@ -872,14 +872,23 @@ export function buildNextYearWorkbook(source: Uint8Array): { bytes: Uint8Array; 
 // --- Para o ecra --------------------------------------------------------------
 
 /**
- * O ano a oferecer no botao "New <year> workbook": o seguinte ao de
- * `today`, a partir de 1 de dezembro e so se ainda nao tiver livro.
+ * O ano a oferecer no botao "New <year> workbook".
+ *
+ * Primeiro o proprio ano de `today`, se ainda nao tem livro e ha um anterior
+ * de onde partir: quem nao o criou em dezembro ficava sem botao a 1 de
+ * janeiro, precisamente quando mais precisa dele. Depois, a partir de 1 de
+ * dezembro, o ano seguinte, se tambem ainda nao tiver livro.
  */
 export function showCreateNextYear(today: string, years: number[]): number | null {
   const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(today);
   if (!m) return null;
+  const current = Number(m[1]);
+  if (!years.includes(current)) {
+    // Sem nenhum ano anterior nao ha origem: o botao so dava um erro.
+    return years.some((y) => y < current) ? current : null;
+  }
   if (Number(m[2]) !== 12) return null;
-  const next = Number(m[1]) + 1;
+  const next = current + 1;
   return years.includes(next) ? null : next;
 }
 

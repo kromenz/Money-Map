@@ -376,4 +376,17 @@ describe("showCreateNextYear", () => {
   it("not when the next year already exists", () => {
     expect(showCreateNextYear("2026-12-15", [2026, 2027])).toBeNull();
   });
+
+  it("still offers the year after New Year if it was never created", () => {
+    expect(showCreateNextYear("2027-01-02", [2025, 2026])).toBe(2027);
+    expect(showCreateNextYear("2027-06-10", [2025, 2026])).toBe(2027);
+  });
+
+  it("not once the current year exists, outside December", () => {
+    expect(showCreateNextYear("2027-01-02", [2026, 2027])).toBeNull();
+  });
+
+  it("not the current year when there is no earlier one to start from", () => {
+    expect(showCreateNextYear("2027-01-02", [])).toBeNull();
+  });
 });
