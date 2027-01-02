@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import {
   CalendarDays,
   ChartColumn,
@@ -20,7 +19,6 @@ import { ValuesToggle } from "@/components/ValuesToggle";
 import { useBudgetSync } from "@/context/BudgetSyncContext";
 import { localIsoDate, showCreateNextYear } from "@/lib/new-year";
 import { cn } from "@/lib/utils";
-import { fetchYears } from "@/services/budget.service";
 import { CreateYearWorkbookButton } from "./CreateYearWorkbook";
 import { SIDEBAR_ROW } from "./sidebar-row";
 
@@ -42,17 +40,18 @@ const NAV = [
  */
 export function Sidebar() {
   const pathname = usePathname();
-  const { folderConfigured, scanning, reload } = useBudgetSync();
-  const { data: years } = useQuery({ queryKey: ["budget-years"], queryFn: fetchYears });
+  const { folderConfigured, workbookYears, scanning, reload } = useBudgetSync();
   // O aviso de sucesso fica depois de o botao sair: o ano novo entra na lista
   // dos anos assim que a pasta o importa.
   const [created, setCreated] = useState<string | null>(null);
 
-  // So com a pasta configurada (e quem escreve o ficheiro) e com a lista dos
-  // anos ja carregada: sem ela, qualquer ano parecia em falta.
+  // So com a pasta configurada (e quem escreve o ficheiro) e com os livros da
+  // pasta ja conhecidos: sem eles, qualquer ano parecia em falta. Sao os
+  // livros e nao os anos com movimentos: um gasto registado em janeiro punha o
+  // ano novo nessa lista e escondia o botao sem o livro existir.
   const nextYear =
-    folderConfigured && years !== undefined
-      ? showCreateNextYear(localIsoDate(), years.map((y) => y.year))
+    folderConfigured && workbookYears !== null
+      ? showCreateNextYear(localIsoDate(), workbookYears)
       : null;
 
   return (

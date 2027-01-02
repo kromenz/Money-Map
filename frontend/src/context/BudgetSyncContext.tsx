@@ -25,6 +25,8 @@ type BudgetSyncCtx = {
   /** Arranca a cadeia. So a primeira chamada faz alguma coisa. */
   start: () => void;
   folderConfigured: boolean;
+  /** Os anos com livro na pasta; null enquanto o varrimento nao o disse. */
+  workbookYears: number[] | null;
   scanning: boolean;
   reload: () => void;
   folderFailures: FolderScanFailure[];
@@ -64,6 +66,7 @@ export function BudgetSyncProvider({ children }: { children: React.ReactNode }) 
   // A pasta so se sabe configurada depois da primeira resposta do varrimento --
   // o caminho vive do lado servidor e nunca chega aqui.
   const [folderConfigured, setFolderConfigured] = useState(false);
+  const [workbookYears, setWorkbookYears] = useState<number[] | null>(null);
   const [folderFailures, setFolderFailures] = useState<FolderScanFailure[]>([]);
   const [scanning, setScanning] = useState(false);
   const [pending, setPending] = useState(0);
@@ -174,6 +177,7 @@ export function BudgetSyncProvider({ children }: { children: React.ReactNode }) 
         }
 
         setFolderFailures(result.failed);
+        setWorkbookYears(result.workbooks);
 
         if (!result.fromCache && result.imported.length > 0) {
           await queryClient.invalidateQueries({ queryKey: ["budget-grid"] });
@@ -222,6 +226,7 @@ export function BudgetSyncProvider({ children }: { children: React.ReactNode }) 
     () => ({
       start,
       folderConfigured,
+      workbookYears,
       scanning,
       reload,
       folderFailures,
@@ -241,6 +246,7 @@ export function BudgetSyncProvider({ children }: { children: React.ReactNode }) 
     [
       start,
       folderConfigured,
+      workbookYears,
       scanning,
       reload,
       folderFailures,
