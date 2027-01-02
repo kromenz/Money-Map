@@ -509,12 +509,73 @@ function rewriteRemaining(
     return `${base}${prev}${tail}`;
   };
 
-  const out = editRow(xml, rem, (cells) => {
+  let out = editRow(xml, rem, (cells) => {
     MONTH_COLS.forEach((col, i) => {
       cells.set(col, formulaCell(`${col}${rem}`, styleOf(cells.get(col)), formulaFor(i)));
     });
   });
+  if (withDivInt) out = alignIncomeTotals(out, income);
   return { xml: out, carry };
+}
+
+/** A formula com as referencias relativas a coluna `from` passadas para `to`. */
+function shiftColumn(formula: string, from: string, to: string): string {
+  if (from === to) return formula;
+  return formula.replace(
+    new RegExp(`(^|[^A-Za-z0-9_$.])${from}(\\$?\\d+)(?![A-Za-z0-9_(])`, "g"),
+    (_, before: string, row: string) => `${before}${to}${row}`
+  );
+}
+
+/** A formula de uma celula da linha; a de uma partilhada dependente vem da mestre, deslocada. */
+function formulaInRow(cells: Map<string, string>, col: string): string | null {
+  const cell = cells.get(col);
+  if (!cell) return null;
+  const own = ownFormula(cell);
+  if (own !== null && own !== "") return own;
+  const f = /<f\b[^>]*>/.exec(cell);
+  const si = f ? attributesOf(f[0]).si : undefined;
+  if (si === undefined) return null;
+  for (const [masterCol, c] of cells) {
+    const mf = /<f\b([^>]*)>([^<]+)<\/f>/.exec(c);
+    if (mf && attributesOf(mf[1]).si === si) return shiftColumn(decodeXmlText(mf[2]), masterCol, col);
+  }
+  return null;
+}
+
+/**
+ * O total mensal das receitas repete, em todos os meses, o padrao do ultimo
+ * mes da origem -- como a linha "Monthly remaining", e pelo mesmo motivo.
+ *
+ * Na folha de 2026 so outubro a dezembro somavam Dividends e Interest no
+ * total; o remaining desses meses tira-os outra vez, e fica certo. Repetir o
+ * remaining de dezembro nos doze meses sem alinhar os totais tirava, de
+ * janeiro a setembro, dividendos e juros que nunca tinham entrado.
+ */
+function alignIncomeTotals(xml: string, income: number): string {
+  const last = MONTH_COLS[MONTH_COLS.length - 1];
+  return editRow(xml, income, (cells) => {
+    const pattern = formulaInRow(cells, last);
+    if (pattern === null) return;
+
+    // Fora dos meses (o total anual), uma partilhada dependente ficava sem
+    // mestre: passa a ter a sua propria formula antes de os meses mudarem.
+    const others = new Map<string, string>();
+    for (const [col, cell] of cells) {
+      if (MONTH_COLS.includes(col) || !/<f\b/.test(cell)) continue;
+      const own = ownFormula(cell);
+      if (own !== null && own !== "") continue;
+      const resolved = formulaInRow(cells, col);
+      if (resolved !== null) others.set(col, resolved);
+    }
+    for (const [col, formula] of others) {
+      cells.set(col, formulaCell(`${col}${income}`, styleOf(cells.get(col)), formula));
+    }
+
+    for (const col of MONTH_COLS) {
+      cells.set(col, formulaCell(`${col}${income}`, styleOf(cells.get(col)), shiftColumn(pattern, last, col)));
+    }
+  });
 }
 
 /** As ancoras dos desenhos (graficos, imagens) do separador, em celulas (base 1). */
